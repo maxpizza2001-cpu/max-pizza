@@ -505,3 +505,35 @@ details summary { list-style: none; }
   .admin-principal .fila.entre.linea:has(> .cols3) { gap: 6px; }
   .admin-principal .fila.entre.linea > b:has(+ .cols3) { min-width: 0; overflow-wrap: anywhere; }
 }
+
+/* ───────── Pantallas del equipo (Mesero, Caja, cocina, Tortas, Insumos, Domicilios) ───────── */
+/* Escoger área */
+.saludo h1 { font-size: 30px; }
+.saludo p { margin: 4px 0 0; color: var(--gris); font-size: 16px; font-weight: 600; }
+.areas { display: grid; gap: 10px; }
+.area-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; width: 100%; text-align: left; font: inherit; color: inherit;
+  background: var(--blanco); border: 1px solid var(--borde); border-radius: var(--radio); padding: 16px; box-shadow: var(--sombra); cursor: pointer;
+  transition: border-color .15s, transform .15s, box-shadow .15s; }
+button.area-card:hover { border-color: var(--mostaza); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(20,20,20,.10); }
+button.area-card:focus-visible { outline: 3px solid var(--mostaza); outline-offset: 2px; }
+.area-card.varias { cursor: default; grid-template-columns: auto 1fr; }
+.area-ic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--negro); font-size: 26px; }
+.area-txt { display: grid; gap: 2px; min-width: 0; }
+.area-txt b { font: 800 18px 'Montserrat', sans-serif; }
+.area-txt small { color: var(--gris); font-size: 13.5px; font-weight: 600; }
+.area-flecha { font-size: 30px; color: var(--mostaza-osc); line-height: 1; }
+.area-sedes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.area-sedes .btn { flex: 1 1 140px; }
+
+/* Título de cada área y campos con el mismo aspecto que Administración */
+main.contenido > h1, main.contenido > .fila > h1, main.contenido > .fila > div > h1 { font-size: 28px; line-height: 1.15; }
+main.contenido > h1 { padding-bottom: 10px; border-bottom: 1px solid var(--borde); }
+main.contenido input:not([type=checkbox]):not([type=radio]):not([type=file]), main.contenido select, main.contenido textarea {
+  border: 1px solid var(--borde); border-radius: 12px; font-family: 'Plus Jakarta Sans', sans-serif; background: var(--blanco); color: var(--negro); outline: none;
+  transition: border-color .15s, box-shadow .15s; }
+main.contenido input:focus, main.contenido select:focus, main.contenido textarea:focus { border-color: var(--mostaza); box-shadow: 0 0 0 3px rgba(227, 162, 26, .2); }
+main.contenido .btn-suave:hover, main.contenido .pastilla:hover { border-color: var(--mostaza); }
+main.contenido .pestanas button { padding: 12px 14px; font-size: 15px; }   /* un poco más grandes para el dedo */
+main.contenido .tarjeta { border-radius: var(--radio); }
+main.contenido { display: grid; grid-template-columns: minmax(0, 1fr); }
+main.contenido:not(.pila) { display: block; }

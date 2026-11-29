@@ -33,9 +33,9 @@ export function Tortas({ sede, perfil }: { sede: string; perfil: string }) {
           ))}
         </div>
       )}
-      <div className="fila" style={{ gap: 6 }}>
-        <button className={'pastilla' + (pestana === 'registrar' ? ' activa' : '')} onClick={() => setPestana('registrar')}>Registrar</button>
-        <button className={'pastilla' + (pestana === 'tareas' ? ' activa' : '')} onClick={() => setPestana('tareas')}>Mis tareas</button>
+      <div className="pestanas" role="tablist">
+        <button className={(pestana === 'registrar' ? 'activa' : '')} onClick={() => setPestana('registrar')}>Registrar</button>
+        <button className={(pestana === 'tareas' ? 'activa' : '')} onClick={() => setPestana('tareas')}>Mis tareas</button>
       </div>
       {pestana === 'registrar' ? <RegistrarTortas sede={sede} /> : <>
         <MiTurno sede={sede} rol="tortas" perfil={perfil} />
@@ -147,9 +147,9 @@ export function Insumos({ sede, perfil }: { sede: string; perfil: string }) {
   return (
     <main className="contenido pila" style={{ maxWidth: 640 }}>
       <h1>Producción de insumos</h1>
-      <div className="fila envolver" style={{ gap: 6 }}>
+      <div className="pestanas" role="tablist">
         {([['tareas', 'Mis tareas'], ['stock', 'Stock'], ['registrar', 'Registrar producción']] as const).map(([k, t]) => (
-          <button key={k} className={'pastilla' + (pestana === k ? ' activa' : '')}
+          <button key={k} className={pestana === k ? 'activa' : ''}
             onClick={() => (k === 'registrar' ? setRegistro({}) : setPestana(k))}>{t}{k === 'stock' && bajos.length ? ` · ${bajos.length} bajos` : ''}</button>
         ))}
       </div>

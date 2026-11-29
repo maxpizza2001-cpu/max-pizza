@@ -16,9 +16,9 @@ export function Rapidas({ sede, perfil }: { sede: string; perfil: string }) {
     <main className="contenido pila" style={{ maxWidth: vista === 'comandas' ? 1280 : 640 }}>
       <div className="fila entre envolver">
         <h1>{vista === 'comandas' ? 'Comandas · Comidas rápidas' : 'Nevera y tareas'}</h1>
-        <div className="fila" style={{ gap: 6 }}>
-          <button className={'pastilla' + (vista === 'comandas' ? ' activa' : '')} onClick={() => cambiar('comandas')}>Tablet de comandas</button>
-          <button className={'pastilla' + (vista === 'personal' ? ' activa' : '')} onClick={() => cambiar('personal')}>Nevera y tareas</button>
+        <div className="pestanas" role="tablist">
+          <button className={(vista === 'comandas' ? 'activa' : '')} onClick={() => cambiar('comandas')}>Tablet de comandas</button>
+          <button className={(vista === 'personal' ? 'activa' : '')} onClick={() => cambiar('personal')}>Nevera y tareas</button>
         </div>
       </div>
       {vista === 'comandas' ? <Comandas sede={sede} /> : <Personal sede={sede} perfil={perfil} />}
@@ -63,9 +63,9 @@ function Personal({ sede, perfil }: { sede: string; perfil: string }) {
   return (
     <>
       <MiTurno sede={sede} rol="rapidas" perfil={perfil} />
-      <div className="fila" style={{ gap: 6 }}>
-        <button className={'pastilla' + (pestana === 'nevera' ? ' activa' : '')} onClick={() => setPestana('nevera')}>Mi nevera</button>
-        <button className={'pastilla' + (pestana === 'tareas' ? ' activa' : '')} onClick={() => setPestana('tareas')}>Mis tareas</button>
+      <div className="pestanas" role="tablist">
+        <button className={(pestana === 'nevera' ? 'activa' : '')} onClick={() => setPestana('nevera')}>Mi nevera</button>
+        <button className={(pestana === 'tareas' ? 'activa' : '')} onClick={() => setPestana('tareas')}>Mis tareas</button>
       </div>
 
       {pestana === 'nevera' ? (

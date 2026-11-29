@@ -44,9 +44,9 @@ export function Armado({ sede, perfil }: { sede: string; perfil: string }) {
   return (
     <main className="contenido pila" style={{ maxWidth: 640 }}>
       <h1>Armado de ruedas</h1>
-      <div className="fila envolver" style={{ gap: 6 }}>
+      <div className="pestanas" role="tablist">
         {([['pedidos', `🍕 Pedidos${pedidos.length ? ' · ' + pedidos.length : ''}`], ['ruedas', 'Ruedas'], ['personales', 'Pizzas personales'], ['retirar', 'Retirar insumo'], ['tareas', 'Mis tareas']] as const).map(([k, t]) => (
-          <button key={k} className={'pastilla' + (pestana === k ? ' activa' : '')} onClick={() => setPestana(k)}>{t}</button>
+          <button key={k} className={pestana === k ? 'activa' : ''} onClick={() => setPestana(k)}>{t}</button>
         ))}
       </div>
 

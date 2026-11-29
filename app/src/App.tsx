@@ -64,6 +64,9 @@ function TodasMisSedes({ rol, sedes, perfil, onElegir }: { rol: string; sedes: {
 }
 
 /** App interna del equipo (todo lo que no es /pedir). La tienda de clientes se carga aparte en main.tsx. */
+const ICONO_ROL: Record<string, string> = {
+  ceo: '👑', admin: '🗂', caja: '💵', mesero: '🍽', rapidas: '🍔', armado: '🍕', tortas: '🥧', insumos: '🧀', domiciliario: '🛵',
+};
 const iniciales = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? '').join('');
 
 export default function AppInterna() {
@@ -177,29 +180,36 @@ function AreaDeTrabajo({ perfil }: { perfil: string }) {
       )}
 
       {!area ? (
-        <main className="contenido pila" style={{ maxWidth: 520 }}>
-          <h1>Hola{nombre ? `, ${nombre}` : ''}</h1>
+        <main className="contenido pila" style={{ maxWidth: 620 }}>
+          <div className="saludo">
+            <h1>Hola{nombre ? `, ${nombre.split(' ')[0]}` : ''} 👋</h1>
+            {accesos.length > 0 && <p>{unaSola ? <>📍 {accesos[0].sedes?.nombre} · ¿En qué área trabajas hoy?</> : '¿Dónde trabajas hoy?'}</p>}
+          </div>
           {accesos.length === 0 && <div className="aviso">Todavía no tienes sedes asignadas. Pídele acceso a Administración.</div>}
-          {accesos.length > 0 && <div className="texto-sec">{unaSola ? `📍 ${accesos[0].sedes?.nombre} · ¿En qué área trabajas hoy?` : '¿Dónde trabajas hoy?'}</div>}
-          {roles.map((rol) => {
-            const ss = sedesDe(rol);
-            if (unaSola || esAdmin(rol) || ss.length === 1) return (
-              <button key={rol} className="tarjeta btn" style={{ justifyContent: 'space-between' }}
-                onClick={() => elegir({ sede: ss[0].id, sedeNombre: ss[0].nombre, rol })}>
-                <span className="titulo" style={{ fontSize: 18 }}>{ROLES[rol]}</span>
-                {!unaSola && !esAdmin(rol) && <span className="texto-sec">{ss[0].nombre}</span>}
-              </button>
-            );
-            return (
-              <div key={rol} className="tarjeta pila" style={{ gap: 10 }}>
-                <span className="titulo" style={{ fontSize: 18 }}>{ROLES[rol]}</span>
-                <div className="fila envolver" style={{ gap: 8 }}>
-                  {ss.map((s) => <button key={s.id} className="btn btn-suave" onClick={() => elegir({ sede: s.id, sedeNombre: s.nombre, rol })}>📍 {s.nombre}</button>)}
-                  {conTodas(rol) && <button className="btn btn-negro" onClick={() => elegir({ sede: TODAS, sedeNombre: 'Todas mis sedes', rol })}>Todas mis sedes</button>}
+          <div className="areas">
+            {roles.map((rol) => {
+              const ss = sedesDe(rol);
+              if (unaSola || esAdmin(rol) || ss.length === 1) return (
+                <button key={rol} className="area-card" onClick={() => elegir({ sede: ss[0].id, sedeNombre: ss[0].nombre, rol })}>
+                  <span className="area-ic" aria-hidden>{ICONO_ROL[rol] ?? '🍕'}</span>
+                  <span className="area-txt"><b>{ROLES[rol]}</b>
+                    {!unaSola && !esAdmin(rol) && <small>📍 {ss[0].nombre}</small>}
+                    {esAdmin(rol) && <small>{ss.length > 1 ? `${ss.length} sedes` : ss[0].nombre}</small>}</span>
+                  <span className="area-flecha" aria-hidden>›</span>
+                </button>
+              );
+              return (
+                <div key={rol} className="area-card varias">
+                  <span className="area-ic" aria-hidden>{ICONO_ROL[rol] ?? '🍕'}</span>
+                  <span className="area-txt"><b>{ROLES[rol]}</b><small>Escoge la sede</small></span>
+                  <div className="area-sedes">
+                    {ss.map((s) => <button key={s.id} className="btn btn-suave" onClick={() => elegir({ sede: s.id, sedeNombre: s.nombre, rol })}>📍 {s.nombre}</button>)}
+                    {conTodas(rol) && <button className="btn btn-negro" onClick={() => elegir({ sede: TODAS, sedeNombre: 'Todas mis sedes', rol })}>Todas mis sedes</button>}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </main>
       ) : area.sede === TODAS ? (
         <TodasMisSedes rol={area.rol} sedes={sedesArea} perfil={perfil} onElegir={(s) => elegir({ sede: s.id, sedeNombre: s.nombre, rol: area.rol })} />
