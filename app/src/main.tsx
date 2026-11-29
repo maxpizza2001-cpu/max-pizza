@@ -22,7 +22,7 @@ const Tienda = lazy(() => import('./tienda/Tienda').then((m) => ({ default: m.Ti
 const AppInterna = lazy(() => import('./App'));
 
 function Cargando() {
-  return <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: esTienda ? '#FBFAF7' : '#F7F3EA', color: '#6B665D',
+  return <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: esTienda ? '#FBFAF7' : '#FCFAF5', color: '#6B665D',
     fontFamily: 'Montserrat, sans-serif', fontWeight: 800 }}>🍕 Calentando el horno…</div>;
 }
 

@@ -2,6 +2,7 @@
 
 :root {
   --marfil: #F7F3EA;
+  --fondo: #FCFAF5;   /* blanco marfil: fondo de la app interna */
   --blanco: #FFFFFF;
   --negro: #141414;
   --gris: #6B665D;
@@ -18,7 +19,7 @@
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; min-height: 100%; }
 body {
-  background: var(--marfil);
+  background: var(--fondo);
   color: var(--negro);
   font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
@@ -390,7 +391,7 @@ details summary { list-style: none; }
 /* ───────── Administración: menú lateral agrupado ───────── */
 .admin-layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); max-width: 1440px; margin: 0 auto; align-items: start; }
 .admin-menu { position: sticky; top: 62px; height: calc(100vh - 62px); overflow-y: auto; padding: 18px 14px 40px; border-right: 1px solid var(--borde);
-  background: var(--marfil); display: grid; align-content: start; gap: 14px; scrollbar-width: thin; }
+  background: var(--fondo); display: grid; align-content: start; gap: 14px; scrollbar-width: thin; }
 .admin-menu-cab { display: flex; align-items: center; justify-content: space-between; padding: 0 8px; }
 .admin-menu-rol { font: 800 13px 'Montserrat', sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--mostaza-osc); }
 .admin-menu-cerrar { display: none; background: none; border: 0; font-size: 20px; cursor: pointer; padding: 4px 8px; }
@@ -413,12 +414,12 @@ details summary { list-style: none; }
 @media (max-width: 960px) {
   .admin-layout { grid-template-columns: 1fr; }
   .admin-principal { padding: 14px 14px 110px; }
-  .admin-movil { display: flex; align-items: center; gap: 10px; position: sticky; top: 62px; z-index: 8; background: var(--marfil);
+  .admin-movil { display: flex; align-items: center; gap: 10px; position: sticky; top: 62px; z-index: 8; background: var(--fondo);
     margin: -14px -14px 0; padding: 10px 14px; border-bottom: 1px solid var(--borde); }
   .admin-movil .btn { padding: 9px 14px; min-height: 0; }
   .admin-movil-actual { font: 800 16px 'Montserrat', sans-serif; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .admin-movil-sede { font-size: 12.5px; font-weight: 700; color: var(--gris); background: var(--blanco); border: 1px solid var(--borde); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
-  .admin-menu { position: fixed; z-index: 60; top: 0; left: 0; bottom: 0; height: 100vh; width: min(300px, 86vw); background: var(--marfil);
+  .admin-menu { position: fixed; z-index: 60; top: 0; left: 0; bottom: 0; height: 100vh; width: min(300px, 86vw); background: var(--fondo);
     box-shadow: 8px 0 30px rgba(0,0,0,.25); transform: translateX(-105%); transition: transform .22s ease; padding-top: calc(18px + env(safe-area-inset-top)); }
   .admin-menu.abierto { transform: none; }
   .admin-menu-cerrar { display: block; }

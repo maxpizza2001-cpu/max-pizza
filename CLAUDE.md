@@ -18,7 +18,7 @@ Zona horaria America/Bogota · moneda COP formato `$12.000` · app en español.
 
 ## Diseño (referencia: `diseno/referencias/3.jpg` · logo oficial: `diseno/logo-oficial.jpg`)
 - Logo oficial (corona + porción, "Max Pizza ¡Más sabor!") sobre fondo negro puro `#000`; recortes en `app/public/` (logo.png, icono-512/192, favicon).
-- Marfil `#F7F3EA` (fondo), negro `#141414` (barra superior, texto), mostaza `#E3A21A` (acción principal, botones de mesa, anillo).
+- Blanco marfil `#FCFAF5` (fondo de la app interna; marfil `#F7F3EA` en detalles), negro `#141414` (barra superior, texto), mostaza `#E3A21A` (acción principal, botones de mesa, anillo).
 - Estados siempre con texto: rojo `#D9463B` · Alta, amarillo `#E3A21A` · Media, verde `#2E8B57` · Baja, `✓ Lista`.
 - Tarjetas blancas redondeadas con borde suave, números grandes, botones que dicen el resultado ("Confirmar cobro").
 - Fuente títulos Montserrat 800; cuerpo Plus Jakarta Sans.
