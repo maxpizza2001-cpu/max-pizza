@@ -14,10 +14,10 @@ export function Checklists({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
   const [nueva, setNueva] = useState(false);
   return (
     <div className="pila">
-      <Titulo accion={<button className="btn btn-principal" onClick={() => setNueva(true)}>＋ Nueva tarea</button>}>Checklists</Titulo>
-      <div className="fila" style={{ gap: 6 }}>
-        <button className={'pastilla' + (vista === 'tareas' ? ' activa' : '')} onClick={() => setVista('tareas')}>Tareas de hoy</button>
-        <button className={'pastilla' + (vista === 'plantillas' ? ' activa' : '')} onClick={() => setVista('plantillas')}>Plantillas por turno</button>
+      <Titulo accion={<button className="btn btn-principal" onClick={() => setNueva(true)}>＋ Nueva tarea</button>} sub="Las tareas de cada área: las de hoy y las que se repiten en cada turno.">Tareas</Titulo>
+      <div className="pestanas" role="tablist">
+        <button className={vista === 'tareas' ? 'activa' : ''} onClick={() => setVista('tareas')}>Tareas de hoy</button>
+        <button className={vista === 'plantillas' ? 'activa' : ''} onClick={() => setVista('plantillas')}>Plantillas por turno</button>
       </div>
       {vista === 'tareas' ? <TareasHoy sede={sede} sedes={sedes} /> : <Plantillas sede={sede} sedes={sedes} />}
       {nueva && <NuevaTarea sede={sede} sedes={sedes} onCerrar={() => setNueva(false)} />}

@@ -114,7 +114,7 @@ export function Analisis({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
 
   return (
     <div className="pila">
-      <Titulo>Análisis de consumo</Titulo>
+      <Titulo sub="Ventas, consumo y producción por período, sede, área y producto.">Análisis de consumo</Titulo>
 
       {/* Filtros en una sola franja */}
       <div className="tarjeta pila" style={{ gap: 10 }}>

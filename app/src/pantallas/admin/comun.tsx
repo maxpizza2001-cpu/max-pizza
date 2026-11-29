@@ -60,12 +60,16 @@ export async function guardar(p: PromiseLike<{ error: { message: string } | null
   window.dispatchEvent(new Event('mp:cambio'));
 }
 
-export function Titulo({ children, accion }: { children: ReactNode; accion?: ReactNode }) {
+/** Encabezado igual en todas las secciones: título, una línea que explica para qué sirve y el botón principal a la derecha */
+export function Titulo({ children, accion, sub }: { children: ReactNode; accion?: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="fila entre envolver" style={{ marginBottom: 4 }}>
-      <h2 style={{ fontSize: 24 }}>{children}</h2>
-      {accion}
-    </div>
+    <header className="encabezado">
+      <div className="encabezado-txt">
+        <h2>{children}</h2>
+        {sub && <p>{sub}</p>}
+      </div>
+      {accion && <div className="encabezado-acc">{accion}</div>}
+    </header>
   );
 }
 

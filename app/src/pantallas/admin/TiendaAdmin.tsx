@@ -18,7 +18,7 @@ export function TiendaAdmin({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
       <Titulo accion={<div className="fila" style={{ gap: 8 }}>
         <ElegirSede sedes={sedes} valor={s} onCambio={setS} />
         <a className="btn btn-suave" href="/pedir" target="_blank" rel="noreferrer">Ver la tienda ↗</a>
-      </div>}>Tienda online · {nombre}</Titulo>
+      </div>} sub="Cómo ven tus clientes la página para pedir: horario, domicilios, pagos, promociones y combos.">Tienda online · {nombre}</Titulo>
       <div className="texto-sec">Fotos, precios, qué productos salen en la tienda y cuáles van en la portada giratoria se cambian en <b>Catálogo</b>.</div>
       {s && <>
         <Ajustes sede={s} />

@@ -55,8 +55,8 @@ export function Reglas({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
 
   return (
     <div className="pila">
-      <Titulo accion={<button className="btn btn-principal" onClick={() => setEditar('nueva')}>＋ Nueva regla</button>}>Reglas de stock bajo</Titulo>
-      <div className="texto-sec">Cuando un saldo llega al mínimo, la tarea le llega sola al área elegida y a ti te llega la alerta. Al cambiar un mínimo se revisa el saldo de una vez.</div>
+      <Titulo accion={<button className="btn btn-principal" onClick={() => setEditar('nueva')}>＋ Nueva regla</button>}
+        sub="Cuando un saldo llega al mínimo, la tarea le llega sola al área elegida y a ti te llega la alerta. Al cambiar un mínimo se revisa el saldo de una vez.">Stock bajo</Titulo>
       <label className="fila" style={{ gap: 8, fontWeight: 700 }}>
         <input type="checkbox" checked={soloBajos} onChange={(e) => setSoloBajos(e.target.checked)} /> Ver solo las que están en stock bajo ({(datos ?? []).filter((r) => r.bajo).length})
       </label>

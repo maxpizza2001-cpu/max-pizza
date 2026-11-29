@@ -33,7 +33,7 @@ export function Domicilios({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
 
   return (
     <div className="pila">
-      <Titulo accion={<input type="date" className="entrada" value={dia} onChange={(e) => setDia(e.target.value)} />}>Domicilios y pedidos online</Titulo>
+      <Titulo accion={<input type="date" className="entrada" value={dia} onChange={(e) => setDia(e.target.value)} aria-label="Día" />} sub="Pedidos que llegan por la tienda online y cómo van las entregas.">Domicilios y pedidos online</Titulo>
       <div className="cifras cuatro">
         <div><span>Pedidos online</span><b>{validos.length}</b></div>
         <div><span>Vendido online</span><b>{plata(ventas)}</b></div>

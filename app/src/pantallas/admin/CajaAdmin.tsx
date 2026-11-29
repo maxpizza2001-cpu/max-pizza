@@ -31,7 +31,7 @@ export function CajaAdmin({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
 
   return (
     <div className="pila">
-      <Titulo accion={<input type="date" className="entrada" value={dia} onChange={(e) => setDia(e.target.value)} />}>Caja</Titulo>
+      <Titulo accion={<input type="date" className="entrada" value={dia} onChange={(e) => setDia(e.target.value)} aria-label="Día" />} sub="Ventas, pagos, gastos y cierres de caja del día escogido.">Caja</Titulo>
       <div className="cifras cuatro">
         <div><span>Ventas registradas</span><b>{plata(ventas)}</b></div>
         <div><span>Pagos recibidos</span><b>{plata(recibido)}</b></div>

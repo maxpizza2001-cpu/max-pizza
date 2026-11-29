@@ -16,10 +16,10 @@ export function InventarioAdmin({ sede, sedes }: { sede: SedeSel; sedes: Sede[] 
   const [vista, setVista] = useState<'saldos' | 'movimientos' | 'conteos' | 'insumos'>('saldos');
   return (
     <div className="pila">
-      <Titulo accion={sede === 'todas' && <ElegirSede sedes={sedes} valor={s} onCambio={setMiSede} />}>Inventario</Titulo>
-      <div className="fila envolver" style={{ gap: 6 }}>
+      <Titulo accion={sede === 'todas' && <ElegirSede sedes={sedes} valor={s} onCambio={setMiSede} />} sub="Cuánto hay de cada insumo en cada lugar, lo que se movió y los conteos del equipo.">Inventario</Titulo>
+      <div className="pestanas" role="tablist">
         {([['saldos', 'Saldos'], ['movimientos', 'Movimientos'], ['conteos', 'Conteos reportados'], ['insumos', 'Insumos']] as const).map(([k, n]) => (
-          <button key={k} className={'pastilla' + (vista === k ? ' activa' : '')} onClick={() => setVista(k)}>{n}</button>
+          <button key={k} className={vista === k ? 'activa' : ''} onClick={() => setVista(k)}>{n}</button>
         ))}
       </div>
       {s && vista === 'saldos' && <Saldos sede={s} />}

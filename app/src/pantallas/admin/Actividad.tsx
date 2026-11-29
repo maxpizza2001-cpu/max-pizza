@@ -18,8 +18,7 @@ export function Actividad({ sede }: { sede: SedeSel; sedes: Sede[] }) {
   let ultimoDia = '';
   return (
     <div className="pila">
-      <Titulo>Actividad general</Titulo>
-      <div className="texto-sec">Lo que pasó en los últimos 3 días{sede === 'todas' ? ' en todas tus sedes' : ''}. Se actualiza solo.</div>
+      <Titulo sub={<>Lo que pasó en los últimos 3 días{sede === 'todas' ? ' en todas tus sedes' : ''}. Se actualiza solo.</>}>Actividad general</Titulo>
       <div className="fila envolver" style={{ gap: 6 }}>
         <button className={'pastilla' + (!tipo ? ' activa' : '')} onClick={() => setTipo('')}>Todo</button>
         {Object.entries(TIPOS).map(([k, [ic, n]]) => (

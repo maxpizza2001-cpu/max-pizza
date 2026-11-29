@@ -15,10 +15,10 @@ export function Proveedores({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
   const nombreSede = (id: string) => sedes.find((s) => s.id === id)?.nombre ?? '';
   return (
     <div className="pila">
-      <Titulo accion={<button className="btn btn-principal" onClick={() => setEditar('nuevo')}>＋ Nuevo proveedor</button>}>Proveedores</Titulo>
-      <div className="fila envolver" style={{ gap: 6 }}>
-        <button className={'pastilla' + (vista === 'pedir' ? ' activa' : '')} onClick={() => setVista('pedir')}>🛒 Qué hay que comprar</button>
-        <button className={'pastilla' + (vista === 'lista' ? ' activa' : '')} onClick={() => setVista('lista')}>🚚 Mis proveedores · {(datos ?? []).length}</button>
+      <Titulo accion={<button className="btn btn-principal" onClick={() => setEditar('nuevo')}>＋ Nuevo proveedor</button>} sub="A quién le compras, qué te vende y qué hay que pedir en cada sede.">Proveedores</Titulo>
+      <div className="pestanas" role="tablist">
+        <button className={vista === 'pedir' ? 'activa' : ''} onClick={() => setVista('pedir')}>🛒 Qué hay que comprar</button>
+        <button className={vista === 'lista' ? 'activa' : ''} onClick={() => setVista('lista')}>🚚 Mis proveedores · {(datos ?? []).length}</button>
       </div>
       {vista === 'pedir' && <Necesidades sede={sede} sedes={sedes} />}
       {vista === 'lista' && <div className="tabla-tarjetas">
@@ -253,10 +253,10 @@ export function Compras({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
     <div className="pila">
       <Titulo accion={<div className="fila" style={{ gap: 6 }}>
         {sede === 'todas' && <ElegirSede sedes={sedes} valor={s} onCambio={setMiSede} />}
-        <button className="btn btn-principal" onClick={() => setNueva({})}>＋ Nuevo pedido</button></div>}>Compras</Titulo>
-      <div className="fila envolver" style={{ gap: 6 }}>
+        <button className="btn btn-principal" onClick={() => setNueva({})}>＋ Nuevo pedido</button></div>} sub="Pedidos a proveedores: lo que falta comprar, lo que viene en camino y lo recibido.">Compras</Titulo>
+      <div className="pestanas" role="tablist">
         {([['por_comprar', 'Por comprar'], ['en_camino', 'En camino'], ['recibido', 'Recibido']] as const).map(([k, n]) => (
-          <button key={k} className={'pastilla' + (vista === k ? ' activa' : '')} onClick={() => setVista(k)}>
+          <button key={k} className={vista === k ? 'activa' : ''} onClick={() => setVista(k)}>
             {n} · {(ordenes ?? []).filter((o) => grupos[k].includes(o.estado)).length}</button>
         ))}
       </div>

@@ -9,9 +9,9 @@ export function Sedes({ sedes, permisos }: { sede: SedeSel; sedes: Sede[]; permi
   const [abierta, setAbierta] = useState<string | null>(null);
   return (
     <div className="pila">
-      <Titulo accion={ceo && <button className="btn btn-principal" onClick={() => setNueva(true)}>＋ Nueva sede</button>}>Sedes</Titulo>
+      <Titulo accion={ceo && <button className="btn btn-principal" onClick={() => setNueva(true)}>＋ Nueva sede</button>}
+        sub="Cada sede tiene sus propias mesas, estaciones, inventario, precios, equipo y mínimos.">Sedes</Titulo>
       {!ceo && <div className="aviso">Ves solo tus sedes. Crear, renombrar o desactivar sedes lo hace el Administrador CEO.</div>}
-      <div className="texto-sec">Cada sede tiene sus propias mesas, estaciones, inventario, precios, equipo y mínimos.</div>
       {sedes.map((s) => (
         <div key={s.id} className="tarjeta">
           <button className="fila entre" style={{ width: '100%', background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left' }}

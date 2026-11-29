@@ -56,8 +56,8 @@ export function Equipo({ sede, sedes, perfil, permisos }: { sede: SedeSel; sedes
 
   return (
     <div className="pila">
-      <Titulo accion={<button className="btn btn-principal" onClick={() => setNuevo(true)}>＋ Nuevo integrante</button>}>Equipo</Titulo>
-      <div className="texto-sec" style={{ marginTop: -8 }}>Las cuentas de tu equipo: quién entra, a qué área y en qué sede · {sede === 'todas' ? 'Todas tus sedes' : nombreSede(sede)}</div>
+      <Titulo accion={<button className="btn btn-principal" onClick={() => setNuevo(true)}>＋ Nuevo integrante</button>}
+        sub={<>Las cuentas de tu equipo: quién entra, a qué área y en qué sede · {sede === 'todas' ? 'Todas tus sedes' : nombreSede(sede)}</>}>Equipo</Titulo>
 
       <div className="cifras cuatro">
         <button onClick={() => { setVista('gente'); setFEstado(''); }}><span>👥 Integrantes</span><b>{deSede.length}</b></button>

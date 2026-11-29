@@ -74,7 +74,7 @@ export function Catalogo({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
 
   return (
     <div className="pila">
-      <Titulo accion={<button className="btn btn-principal" onClick={() => setEditar('nuevo')}>＋ Nuevo producto</button>}>Catálogo</Titulo>
+      <Titulo accion={<button className="btn btn-principal" onClick={() => setEditar('nuevo')}>＋ Nuevo producto</button>} sub="Todo lo que vendes: fotos, precios por sede, receta y si sale en la tienda online.">Catálogo</Titulo>
       <div className="fila envolver" style={{ gap: 8 }}>
         <button className="btn btn-suave" onClick={() => setHerramienta('precios')}>💲 Cambiar precios</button>
         <button className="btn btn-suave" onClick={() => setHerramienta('copiar')} disabled={sedes.length < 2}>⇄ Copiar precios entre sedes</button>

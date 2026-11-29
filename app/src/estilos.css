@@ -452,3 +452,56 @@ details summary { list-style: none; }
   .eq-filtros { grid-template-columns: 1fr 1fr; }
   .eq-filtros input { grid-column: 1 / -1; }
 }
+
+/* ───────── Administración: estilo único para todas las secciones ───────── */
+.encabezado { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px 16px; flex-wrap: wrap; padding-bottom: 14px; margin-bottom: 2px; border-bottom: 1px solid var(--borde); }
+.encabezado-txt { display: grid; gap: 4px; min-width: 0; flex: 1 1 320px; }
+.encabezado h2 { font-size: 26px; line-height: 1.15; }
+.encabezado p { margin: 0; color: var(--gris); font-size: 14.5px; max-width: 70ch; }
+.encabezado-acc { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.admin-principal { gap: 16px; }
+.admin-principal .tarjeta { padding: 18px; }
+.admin-principal .tarjeta > h2:first-child, .admin-principal .tarjeta h2 { font-size: 18px; }
+.admin-principal section > h2 { font-size: 19px; }
+.admin-principal .btn:not(.btn-grande) { padding: 11px 16px; font-size: 15px; border-radius: 12px; }
+.admin-principal .btn-suave:hover { border-color: var(--mostaza); }
+.admin-principal .btn-negro:hover { background: #2a2a2a; }
+/* Campos sueltos (fuera de .campo) con el mismo aspecto */
+.admin-principal input:not([type=checkbox]):not([type=radio]):not([type=file]), .admin-principal select, .admin-principal textarea,
+.ventana input:not([type=checkbox]):not([type=radio]):not([type=file]), .ventana select, .ventana textarea {
+  border: 1px solid var(--borde); border-radius: 12px; padding: 10px 12px; font: 500 15px 'Plus Jakarta Sans', sans-serif; background: var(--blanco); color: var(--negro); outline: none;
+  transition: border-color .15s, box-shadow .15s; }
+.admin-principal input:focus, .admin-principal select:focus, .admin-principal textarea:focus,
+.ventana input:focus, .ventana select:focus, .ventana textarea:focus { border-color: var(--mostaza); box-shadow: 0 0 0 3px rgba(227, 162, 26, .2); }
+.admin-principal .encabezado-acc select, .admin-principal .encabezado-acc input { font-weight: 700; }
+/* Tablas */
+.tabla-simple th { background: #F3EEE3; color: var(--gris); text-transform: uppercase; letter-spacing: .04em; font-size: 11.5px; padding: 9px 10px; }
+.tabla-simple th:first-child { border-top-left-radius: 10px; } .tabla-simple th:last-child { border-top-right-radius: 10px; }
+.tabla-simple td { padding: 10px; }
+.tabla-simple tbody tr:hover td { background: #FBF8F1; }
+/* Listas dentro de tarjetas */
+.admin-principal .linea { padding: 11px 0; }
+/* Cifras de resumen */
+.admin-principal .cifras div, .admin-principal .cifras button { padding: 14px 16px; border-radius: 16px; box-shadow: var(--sombra); }
+.admin-principal .cifras button { transition: border-color .15s, transform .15s; }
+.admin-principal .cifras button:hover { border-color: var(--mostaza); transform: translateY(-1px); }
+.admin-principal .cifras b { font-size: 24px; }
+/* Pastillas de filtro */
+.admin-principal .pastilla:hover { border-color: var(--mostaza); }
+/* Mensajes */
+.ok, .error, .aviso { border-radius: 14px; padding: 12px 14px; }
+@media (max-width: 640px) {
+  .encabezado h2 { font-size: 22px; }
+  .encabezado-acc { width: 100%; }
+  .encabezado-acc > .btn { flex: 1; }
+}
+/* Que ninguna sección se salga de lado: el contenido se acomoda al ancho disponible */
+.admin-principal { grid-template-columns: minmax(0, 1fr); }
+.admin-principal > *, .admin-principal .pila > * { min-width: 0; }
+.admin-principal .fila > input.entrada, .admin-principal .fila > select { min-width: 0; flex: 1 1 110px; }
+.dos-columnas > * { min-width: 0; }
+@media (max-width: 560px) {
+  .admin-principal .cols3 { grid-template-columns: 64px 52px 66px 46px; gap: 4px; font-size: 12.5px; }
+  .admin-principal .fila.entre.linea:has(> .cols3) { gap: 6px; }
+  .admin-principal .fila.entre.linea > b:has(+ .cols3) { min-width: 0; overflow-wrap: anywhere; }
+}
