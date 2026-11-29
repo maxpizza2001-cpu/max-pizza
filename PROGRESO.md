@@ -499,3 +499,11 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - 🖨 Imprimir: cada comanda (botón 🖨) y la cuenta de la mesa en Caja; ticket 80/58 mm con la impresión del sistema (`lib/imprimir.ts`).
 - 📲 Al cerrar caja: "Enviar reporte por WhatsApp" (resumen del turno) e "Imprimir reporte".
 - 💾 `.github/workflows/copia-seguridad.yml`: copia diaria 3:00 a. m. guardada 90 días en GitHub. **Pendiente: el dueño debe crear el secreto `SUPABASE_DB_URL`.**
+
+## 2026-11-29 · Catálogo profesional
+- Pantalla con tarjetas y foto, buscador, filtros (categoría, estación, sede, estado) y contador.
+- Botones por tarjeta: Editar, Duplicar, Agotado / Hay otra vez, Eliminar (desactiva si ya tuvo ventas).
+- Formulario por secciones A–F con interruptores, quitar foto y vista previa de la tienda por sede.
+- Herramientas: cambiar precios de varios productos (%/$/fijo), copiar precios entre sedes, ordenar la tienda, carga masiva por Excel (CSV) con vista previa.
+- Migración `027_catalogo_v2`: `productos.orden`, `producto_duplicar`, `precios_masivo`, `precios_copiar`, `productos_ordenar`, `productos_importar`; `tienda_catalogo` se ajusta en su lugar para respetar el orden.
+- **Aplicar 027 en Supabase ANTES del push** (el Catálogo lee `productos.orden`).

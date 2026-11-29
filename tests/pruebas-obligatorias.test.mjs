@@ -935,3 +935,52 @@ test('V2 · Pendientes: editar usuario, actividad por sede, probar aviso y quié
   const n = await b.uno(`select id from notificaciones where tipo = 'prueba'`);
   assert.deepEqual((await b.q(`select endpoint from push_destinos($1)`, [n.id])).map((x) => x.endpoint), ['https://push.test/yo']);
 });
+
+test('V2 · Catálogo: duplicar, precios masivos, copiar entre sedes, ordenar e importar sin duplicar', async () => {
+  const { b, S, u } = await preparar();
+  const R = b.sedes['El Refugio'];
+  const haw = await b.producto('Porción Hawaiana');
+  await b.como(u.mesero);
+  await assert.rejects(b.rpc('producto_duplicar', { p_id: haw }), /Administración/);
+  await b.como(await b.usuario('CEO', [[S, 'ceo']]));
+
+  // Duplicar: copia precios y receta, con otro nombre
+  const copia = await b.rpc('producto_duplicar', { p_id: haw });
+  const c = await b.uno(`select nombre, activo from productos where id = $1`, [copia]);
+  assert.equal(c.nombre, 'Porción Hawaiana (copia)');
+  assert.equal((await b.uno(`select count(*)::int n from productos_sede where producto_id = $1`, [copia])).n,
+               (await b.uno(`select count(*)::int n from productos_sede where producto_id = $1`, [haw])).n);
+  assert.ok((await b.uno(`select count(*)::int n from recetas r join receta_detalles d on d.receta_id = r.id where r.producto_id = $1 and r.vigente`, [copia])).n > 0);
+  assert.equal((await b.uno(`select nombre from productos where id = $1`, [await b.rpc('producto_duplicar', { p_id: haw })])).nombre, 'Porción Hawaiana (copia 2)');
+
+  // Precios masivos (+10 % redondeado a $100) y el historial queda
+  const antes = Number((await b.uno(`select precio from productos_sede where producto_id = $1 and sede_id = $2`, [haw, S])).precio);
+  assert.equal(await b.rpc('precios_masivo', { p_productos: [haw], p_sedes: [S], p_modo: 'porcentaje', p_valor: 10 }), 1);
+  const despues = Number((await b.uno(`select precio from productos_sede where producto_id = $1 and sede_id = $2`, [haw, S])).precio);
+  assert.equal(despues, Math.round(antes * 1.1 / 100) * 100);
+  assert.ok((await b.uno(`select count(*)::int n from precios_historial where producto_id = $1 and precio_nuevo = $2`, [haw, despues])).n > 0);
+
+  // Copiar precios de la Principal a El Refugio
+  await b.rpc('precios_copiar', { p_origen: S, p_destinos: [R], p_productos: [haw] });
+  assert.equal(Number((await b.uno(`select precio from productos_sede where producto_id = $1 and sede_id = $2`, [haw, R])).precio), despues);
+
+  // Ordenar: la tienda respeta el orden dentro de la categoría
+  await b.rpc('productos_ordenar', { p_ids: [copia, haw] });
+  const menu = (await b.q(`select id from tienda_catalogo($1)`, [S])).map((x) => x.id);
+  assert.ok(menu.indexOf(copia) < menu.indexOf(haw));
+
+  // Importar: primero muestra, luego aplica; la segunda vez actualiza, no duplica
+  const cat = (await b.uno(`select c.nombre from productos p join categorias c on c.id = p.categoria_id where p.id = $1`, [haw])).nombre;
+  const filas = JSON.stringify([
+    { nombre: 'Pizza Nueva', categoria: cat, formato: 'porción', estacion: 'horno', precios: { 'Sede Principal': '9000' } },
+    { nombre: 'porción hawaiana', categoria: cat, formato: 'porcion', estacion: 'horno', precios: { 'Sede Principal': '8000' } },
+    { nombre: 'Sin categoría', categoria: 'No existe' },
+  ]);
+  const vista = await b.q(`select accion from productos_importar($1, false)`, [filas]);
+  assert.deepEqual(vista.map((x) => x.accion), ['crear', 'actualizar', 'error']);
+  assert.equal((await b.uno(`select count(*)::int n from productos where nombre = 'Pizza Nueva'`)).n, 0, 'la vista previa no guarda');
+  await b.q(`select * from productos_importar($1, true)`, [filas]);
+  await b.q(`select * from productos_importar($1, true)`, [filas]);
+  assert.equal((await b.uno(`select count(*)::int n from productos where nombre = 'Pizza Nueva'`)).n, 1);
+  assert.equal(Number((await b.uno(`select precio from productos_sede where producto_id = $1 and sede_id = $2`, [haw, S])).precio), 8000);
+});
