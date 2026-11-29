@@ -507,3 +507,10 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Herramientas: cambiar precios de varios productos (%/$/fijo), copiar precios entre sedes, ordenar la tienda, carga masiva por Excel (CSV) con vista previa.
 - Migración `027_catalogo_v2`: `productos.orden`, `producto_duplicar`, `precios_masivo`, `precios_copiar`, `productos_ordenar`, `productos_importar`; `tienda_catalogo` se ajusta en su lugar para respetar el orden.
 - **Aplicar 027 en Supabase ANTES del push** (el Catálogo lee `productos.orden`).
+
+## 2026-11-29 · Rediseño app interna · Parte 1 (estructura)
+- Botón "← Atrás" normal en la barra (se quitó la porción de pizza).
+- Barra de arriba con iniciales, nombre y cargo; "Cambiar área" y Salir ordenados.
+- Administración con menú lateral agrupado (Hoy, Operación, Inventario, Ventas, Configuración) y selector de sede; en celular, botón "☰ Menú" que abre el menú.
+- Arreglo: desde el menú del celular, el "Atrás" funciona a la primera.
+- Siguen: Parte 2 (Inicio y Equipo), Parte 3 (demás secciones), Parte 4 (pantallas del equipo).

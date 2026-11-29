@@ -20,17 +20,25 @@ import { Actividad } from './Actividad';
 
 type Seccion = 'inicio' | 'equipo' | 'tareas' | 'stock' | 'compras' | 'caja' | 'sedes' | 'reglas' | 'catalogo' | 'proveedores' | 'analisis' | 'domicilios' | 'tienda' | 'actividad';
 
-const SECCIONES: [Seccion, string, string][] = [
-  ['inicio', '🏠', 'Inicio'], ['equipo', '👥', 'Equipo'], ['tareas', '☑', 'Tareas'], ['stock', '📦', 'Inventario'],
-  ['compras', '🛒', 'Compras'], ['caja', '💵', 'Caja'], ['domicilios', '🛵', 'Domicilios'], ['tienda', '🌐', 'Tienda online'], ['reglas', '⚠', 'Stock bajo'], ['catalogo', '🍕', 'Catálogo'],
-  ['proveedores', '🚚', 'Proveedores'], ['analisis', '📊', 'Análisis'], ['actividad', '📰', 'Actividad'], ['sedes', '🏪', 'Sedes'],
+const GRUPOS: { titulo: string; items: [Seccion, string, string][] }[] = [
+  { titulo: 'Hoy', items: [['inicio', '🏠', 'Inicio'], ['actividad', '📰', 'Actividad']] },
+  { titulo: 'Operación', items: [['caja', '💵', 'Caja'], ['domicilios', '🛵', 'Domicilios'], ['tareas', '☑', 'Tareas']] },
+  { titulo: 'Inventario', items: [['stock', '📦', 'Inventario'], ['reglas', '⚠', 'Stock bajo'], ['compras', '🛒', 'Compras'], ['proveedores', '🚚', 'Proveedores']] },
+  { titulo: 'Ventas', items: [['catalogo', '🍕', 'Catálogo'], ['tienda', '🌐', 'Tienda online'], ['analisis', '📊', 'Análisis']] },
+  { titulo: 'Configuración', items: [['equipo', '👥', 'Equipo'], ['sedes', '🏪', 'Sedes']] },
 ];
+const SECCIONES = GRUPOS.flatMap((g) => g.items);
 
 export function Admin({ perfil }: { perfil: string }) {
   const [seccion, setSeccion] = useState<Seccion>(() => (sessionStorage.getItem('mp.admin.seccion') as Seccion) ?? 'inicio');
+  const [menu, setMenu] = useState(false);
+  useCapa(menu, () => setMenu(false));   // atrás cierra el menú del celular
   const [sede, setSede] = useState<SedeSel>(() => localStorage.getItem('mp.admin.sede') ?? 'todas');
   const { sedes } = useSedes();
-  const ir = (s: Seccion) => { setSeccion(s); sessionStorage.setItem('mp.admin.seccion', s); window.scrollTo(0, 0); };
+  const abrir = (s: Seccion) => { setSeccion(s); sessionStorage.setItem('mp.admin.seccion', s); window.scrollTo(0, 0); };
+  // Desde el menú del celular: primero se cierra el menú (su paso en el historial) y después se abre la sección,
+  // para que el botón "Atrás" siga funcionando a la primera.
+  const ir = (s: Seccion) => { if (menu) { setMenu(false); setTimeout(() => abrir(s), 150); } else abrir(s); };
   useCapa(seccion !== 'inicio', () => ir('inicio'));   // atrás vuelve al inicio de Administración
   const cambiarSede = (s: string) => { setSede(s); localStorage.setItem('mp.admin.sede', s); };
   const permisos = usePermisos(perfil);
@@ -43,22 +51,40 @@ export function Admin({ perfil }: { perfil: string }) {
   const props = { sede, sedes, perfil };
 
   return (
-    <main className="contenido pila" style={{ maxWidth: 1180 }}>
-      <div className="fila entre envolver">
-        <h1>{permisos.esCeo ? 'Administrador CEO' : 'Administración'}</h1>
-        <div className="selector-sede">
-          <span aria-hidden>🏪</span>
-          <select value={sede} onChange={(e) => cambiarSede(e.target.value)} aria-label="Sede">
+    <div className="admin-layout">
+      <aside className={'admin-menu' + (menu ? ' abierto' : '')} aria-label="Secciones de Administración">
+        <div className="admin-menu-cab">
+          <span className="admin-menu-rol">{permisos.esCeo ? 'Administrador CEO' : 'Administración'}</span>
+          <button className="admin-menu-cerrar" onClick={() => setMenu(false)} aria-label="Cerrar menú">✕</button>
+        </div>
+        <label className="admin-sede">
+          <span>Sede</span>
+          <select value={sede} onChange={(e) => cambiarSede(e.target.value)}>
             <option value="todas">{permisos.esCeo ? 'Todas las sedes' : 'Todas mis sedes'}</option>
             {sedes.map((s) => <option key={s.id} value={s.id}>{s.nombre}{s.activa ? '' : ' (inactiva)'}</option>)}
           </select>
-        </div>
+        </label>
+        <nav>
+          {GRUPOS.map((g) => (
+            <div key={g.titulo} className="admin-grupo">
+              <div className="admin-grupo-titulo">{g.titulo}</div>
+              {g.items.map(([k, ic, t]) => (
+                <button key={k} className={seccion === k ? 'activo' : ''} aria-current={seccion === k ? 'page' : undefined} onClick={() => ir(k)}>
+                  <span className="admin-ic" aria-hidden>{ic}</span>{t}
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+      </aside>
+      {menu && <div className="admin-velo" onClick={() => setMenu(false)} />}
+
+    <main className="admin-principal pila">
+      <div className="admin-movil">
+        <button className="btn btn-negro" onClick={() => setMenu(true)}>☰ Menú</button>
+        <span className="admin-movil-actual">{SECCIONES.find(([k]) => k === seccion)?.[1]} {SECCIONES.find(([k]) => k === seccion)?.[2]}</span>
+        <span className="admin-movil-sede">{sede === 'todas' ? 'Todas' : sedes.find((x) => x.id === sede)?.nombre}</span>
       </div>
-      <nav className="admin-nav">
-        {SECCIONES.map(([k, ic, t]) => (
-          <button key={k} className={seccion === k ? 'activo' : ''} onClick={() => ir(k)}><span>{ic}</span>{t}</button>
-        ))}
-      </nav>
 
       {seccion === 'inicio' && <Inicio {...props} ir={ir} />}
       {seccion === 'equipo' && <Equipo {...props} permisos={permisos} />}
@@ -75,6 +101,7 @@ export function Admin({ perfil }: { perfil: string }) {
       {seccion === 'actividad' && <Actividad {...props} />}
       {seccion === 'sedes' && <Sedes {...props} permisos={permisos} />}
     </main>
+    </div>
   );
 }
 
@@ -116,6 +143,10 @@ function Inicio({ sede, sedes, ir }: { sede: SedeSel; sedes: { id: string; nombr
 
   return (
     <div className="pila">
+      <div>
+        <h2 style={{ fontSize: 24 }}>Resumen de hoy</h2>
+        <div className="texto-sec">{sede === 'todas' ? 'Todas tus sedes' : nombreSede(sede)} · lo que necesita tu atención primero</div>
+      </div>
       <div className="cifras cuatro">
         <button onClick={() => ir('reglas')}><span>Stock bajo</span><b className={alertas?.length ? 'txt-rojo' : ''}>{alertas?.length ?? '…'}</b></button>
         <button onClick={() => ir('equipo')}><span>En turno ahora</span><b>{turnos?.length ?? '…'}</b></button>

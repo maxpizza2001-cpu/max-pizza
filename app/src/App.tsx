@@ -64,6 +64,8 @@ function TodasMisSedes({ rol, sedes, perfil, onElegir }: { rol: string; sedes: {
 }
 
 /** App interna del equipo (todo lo que no es /pedir). La tienda de clientes se carga aparte en main.tsx. */
+const iniciales = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? '').join('');
+
 export default function AppInterna() {
   const [sesion, setSesion] = useState<Session | null>(null);
   const [listo, setListo] = useState(!configurado);
@@ -136,14 +138,20 @@ function AreaDeTrabajo({ perfil }: { perfil: string }) {
   return (
     <>
       <header className="barra">
-        <div className="barra-izq"><BotonAtras /><Logo alto={58} /></div>
+        <div className="barra-izq"><BotonAtras /><Logo alto={50} /></div>
         <div className="barra-der">
-          {area && roles.length > 1 && (
-            <button className="chip-sede" onClick={() => elegir(null)}>{ROLES[area.rol]} ▾</button>
+          {nombre && (
+            <div className="barra-usuario">
+              <span className="barra-avatar" aria-hidden>{iniciales(nombre)}</span>
+              <span className="barra-quien"><b>{nombre}</b>
+                <small>{area ? ROLES[area.rol] : 'Equipo Max Pizza'}{area && !esAdmin(area.rol) && sedesArea.length === 1 ? ` · ${area.sedeNombre}` : ''}</small></span>
+            </div>
           )}
-          {area && !esAdmin(area.rol) && sedesArea.length === 1 && <span className="chip-sede" style={{ background: 'transparent' }}>📍 {area.sedeNombre}</span>}
+          {area && roles.length > 1 && (
+            <button className="chip-sede" onClick={() => elegir(null)} title="Cambiar de área">⇄ <span className="ocultar-celu">Cambiar área</span></button>
+          )}
           {area && <EstadoAvisos />}
-          <button className="chip-sede" onClick={salir}>Salir</button>
+          <button className="chip-sede chip-salir" onClick={salir}>Salir</button>
         </div>
       </header>
 
