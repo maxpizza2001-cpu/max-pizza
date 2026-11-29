@@ -148,13 +148,14 @@ function Inicio({ sede, sedes, ir }: { sede: SedeSel; sedes: { id: string; nombr
         <div className="texto-sec">{sede === 'todas' ? 'Todas tus sedes' : nombreSede(sede)} · lo que necesita tu atención primero</div>
       </div>
       <div className="cifras cuatro">
-        <button onClick={() => ir('reglas')}><span>Stock bajo</span><b className={alertas?.length ? 'txt-rojo' : ''}>{alertas?.length ?? '…'}</b></button>
-        <button onClick={() => ir('equipo')}><span>En turno ahora</span><b>{turnos?.length ?? '…'}</b></button>
-        <button onClick={() => ir('caja')}><span>Mesas por cobrar</span><b>{porCobrar?.length ?? '…'}</b></button>
-        <button onClick={() => ir('caja')}><span>Saldo por cobrar</span><b>{plata((porCobrar ?? []).reduce((t, x) => t + Number(x.saldo), 0))}</b></button>
+        <button onClick={() => ir('reglas')}><span>⚠ Stock bajo</span><b className={alertas?.length ? 'txt-rojo' : ''}>{alertas?.length ?? '…'}</b></button>
+        <button onClick={() => ir('equipo')}><span>🟢 En turno ahora</span><b>{turnos?.length ?? '…'}</b></button>
+        <button onClick={() => ir('caja')}><span>🍽 Mesas por cobrar</span><b>{porCobrar?.length ?? '…'}</b></button>
+        <button onClick={() => ir('caja')}><span>💵 Saldo por cobrar</span><b>{plata((porCobrar ?? []).reduce((t, x) => t + Number(x.saldo), 0))}</b></button>
       </div>
 
-      {hayDecisiones && <h2>Requiere tu decisión</h2>}
+      {hayDecisiones && <div className="fila entre" style={{ marginTop: 6 }}><h2>Requiere tu decisión</h2>
+        <span className="estado estado-alta">{(alertas?.length ?? 0) + (reportes?.length ?? 0) + (tareasAdmin?.length ?? 0)} pendientes</span></div>}
       {(tareasAdmin ?? []).map((t) => (
         <div key={t.id} className="tarjeta fila entre envolver decision">
           <div>
@@ -195,11 +196,11 @@ function Inicio({ sede, sedes, ir }: { sede: SedeSel; sedes: { id: string; nombr
           </div>
         </div>
       ))}
-      {!hayDecisiones && alertas && <div className="ok">Todo en orden: no hay alertas ni reportes pendientes.</div>}
+      {!hayDecisiones && alertas && <div className="ok">✓ Todo en orden: no hay alertas ni reportes pendientes.</div>}
 
       <div className="dos-columnas">
         <div className="tarjeta">
-          <h2 style={{ marginBottom: 8 }}>Avance de tareas por área</h2>
+          <h2 style={{ marginBottom: 8 }}>☑ Avance de tareas por área</h2>
           {(progreso ?? []).length === 0 && <div className="texto-sec">Sin tareas vigentes.</div>}
           {(progreso ?? []).map((p) => (
             <div key={p.sede + p.rol} className="linea">
@@ -212,7 +213,7 @@ function Inicio({ sede, sedes, ir }: { sede: SedeSel; sedes: { id: string; nombr
           ))}
         </div>
         <div className="tarjeta">
-          <h2 style={{ marginBottom: 8 }}>En turno</h2>
+          <h2 style={{ marginBottom: 8 }}>🟢 En turno</h2>
           {(turnos ?? []).length === 0 && <div className="texto-sec">Nadie ha iniciado turno.</div>}
           {(turnos ?? []).map((t) => (
             <div key={t.id} className="fila entre linea">

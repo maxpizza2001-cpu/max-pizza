@@ -425,3 +425,30 @@ details summary { list-style: none; }
   .admin-velo { display: block; position: fixed; inset: 0; z-index: 55; background: rgba(20,20,20,.45); }
 }
 @media (prefers-reduced-motion: reduce) { .admin-menu { transition: none; } }
+
+/* ───────── Equipo ───────── */
+.pestanas { display: flex; gap: 4px; background: #EDE6D7; border-radius: 14px; padding: 4px; overflow-x: auto; scrollbar-width: none; }
+.pestanas button { flex: 1 0 auto; border: 0; background: none; border-radius: 10px; padding: 10px 14px; font: 700 14.5px 'Plus Jakarta Sans', sans-serif; color: var(--gris); cursor: pointer; white-space: nowrap; }
+.pestanas button.activa { background: var(--blanco); color: var(--negro); box-shadow: var(--sombra); }
+.pestanas button:focus-visible { outline: 3px solid var(--mostaza); outline-offset: 1px; }
+.eq-filtros { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 12px; }
+.eq-filtros input, .eq-filtros select { width: 100%; }
+.eq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+.eq-card { display: grid; gap: 10px; align-content: start; text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--blanco);
+  border: 1px solid var(--borde); border-radius: var(--radio); padding: 14px; box-shadow: var(--sombra); transition: box-shadow .15s, transform .15s, border-color .15s; }
+.eq-card:hover { box-shadow: 0 6px 20px rgba(20,20,20,.10); transform: translateY(-1px); border-color: var(--mostaza); }
+.eq-card:focus-visible { outline: 3px solid var(--mostaza); outline-offset: 2px; }
+.eq-card.apagado { opacity: .6; }
+.eq-nombre { display: block; font: 800 16px 'Montserrat', sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eq-correo { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--negro); color: var(--mostaza);
+  font: 800 16px 'Montserrat', sans-serif; }
+.avatar.chico { width: 34px; height: 34px; font-size: 13px; }
+.avatar.grande { width: 64px; height: 64px; font-size: 22px; }
+.avatar.gris { background: #D8D1C3; color: var(--gris); }
+.chip-rol { display: inline-flex; padding: 3px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: #F3EEE3; border: 1px solid var(--borde); }
+.chip-rol.admin { background: #FCEFD2; border-color: #F0D9A6; color: #8A5D00; }
+@media (max-width: 640px) {
+  .eq-filtros { grid-template-columns: 1fr 1fr; }
+  .eq-filtros input { grid-column: 1 / -1; }
+}

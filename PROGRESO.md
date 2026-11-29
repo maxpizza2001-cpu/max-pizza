@@ -514,3 +514,4 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Administración con menú lateral agrupado (Hoy, Operación, Inventario, Ventas, Configuración) y selector de sede; en celular, botón "☰ Menú" que abre el menú.
 - Arreglo: desde el menú del celular, el "Atrás" funciona a la primera.
 - Siguen: Parte 2 (Inicio y Equipo), Parte 3 (demás secciones), Parte 4 (pantallas del equipo).
+- **Parte 2 (Inicio y Equipo):** Equipo con resumen (integrantes, activos, en turno, terminaron), pestañas (Integrantes · Turnos de hoy · Administradores), buscador y filtros por cargo y estado, tarjetas con iniciales; cada persona se abre en una ventana por secciones (datos, áreas y sedes, clave, actividad). Inicio con iconos y contador de pendientes.
