@@ -117,8 +117,9 @@ function Inicio({ sede, sedes, ir }: { sede: SedeSel; sedes: { id: string; nombr
     .select('id, sede_id, tipo, conteo, saldo_sistema, creado_en, insumos(nombre, unidad), perfiles!reportes_stock_perfil_id_fkey(nombre)')
     .eq('estado', 'nuevo') as any).order('creado_en', { ascending: false }).limit(20)), [sede], ['reportes_stock']);
   const { datos: tareasAdmin } = useConsulta('ini-tareas', () => q<any[]>(filtro(sb.from('tareas')
-    .select('id, sede_id, titulo, detalle, prioridad, estado').eq('rol', 'admin').in('estado', ['pendiente', 'en_proceso']) as any)
-    .order('creada_en', { ascending: false })), [sede], ['tareas']);
+    .select('id, sede_id, rol, titulo, detalle, prioridad, estado, hora_programada').in('rol', ['admin', 'ceo']).in('estado', ['pendiente', 'en_proceso'])
+    .lte('fecha', new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })) as any)
+    .order('hora_programada', { ascending: true, nullsFirst: false }).order('creada_en', { ascending: false })), [sede], ['tareas']);
   const { datos: turnos } = useConsulta('ini-turnos', () => q<any[]>(filtro(sb.from('turnos')
     .select('id, sede_id, rol, inicio, perfiles(nombre)').is('fin', null) as any)), [sede], ['turnos']);
   const { datos: porCobrar } = useConsulta('ini-cobrar', () => q<any[]>(filtro(sb.from('v_por_cobrar').select('sede_id, mesa, saldo') as any)), [sede], ['cuentas', 'pagos']);
@@ -160,7 +161,7 @@ function Inicio({ sede, sedes, ir }: { sede: SedeSel; sedes: { id: string; nombr
         <div key={t.id} className="tarjeta fila entre envolver decision">
           <div>
             <b>{t.titulo}</b> <span className={`estado estado-${t.prioridad}`}>● {t.prioridad === 'alta' ? 'Alta' : t.prioridad === 'media' ? 'Media' : 'Baja'}</span>
-            <div className="texto-sec">{t.detalle} · {nombreSede(t.sede_id)}</div>
+            <div className="texto-sec">{t.hora_programada ? `⏰ ${hora(t.hora_programada)} · ` : ''}{t.detalle ? `${t.detalle} · ` : ''}{t.rol === 'ceo' ? 'CEO' : 'Administración'} · {nombreSede(t.sede_id)}</div>
           </div>
           <div className="fila" style={{ gap: 6 }}>
             {/compra|Comprar/i.test(t.titulo) && <button className="btn btn-suave" onClick={() => ir('compras')}>Ir a compras</button>}

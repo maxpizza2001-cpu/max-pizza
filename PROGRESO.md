@@ -518,3 +518,12 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - **Parte 3 (secciones de Administración):** encabezado igual en las 14 secciones (título + para qué sirve + botón principal), pestañas con el mismo estilo (Tareas, Proveedores, Compras, Inventario), campos, tablas, cifras y botones unificados. Arreglo: ninguna sección se sale de lado (Tienda online en computador, Inventario en celular).
 - **Parte 4 (pantallas del equipo):** "¿Dónde trabajas hoy?" con tarjetas por área (icono, nombre, sede); pestañas con el mismo estilo en Comidas rápidas, Armado, Tortas e Insumos; títulos, campos y botones con el mismo aspecto que Administración. Botones grandes para el dedo se mantienen. **Pendiente: revisarlo entrando con una cuenta de equipo (no CEO).**
 - Fondo de la app interna cambiado a blanco marfil `#FFFEFB` (variable `--fondo`); la tienda online no cambia.
+
+## 2026-12-01 · Tareas operativas por cargo (migración 028)
+- Cargadas según el documento del dueño: CEO (Sede Principal), Caja, Mesero, Comidas rápidas, Armado, Tortas, Insumos. Administración y Domiciliario sin tareas (pendientes de definir).
+- Con hora/día → tareas programadas que se repiten solas en cada sede (aperturas antes de 3:30 p. m., cierres 10:00 p. m., martes aseo profundo, baños martes/sábado mesero y jueves/domingo armado, plancha y freidora cada 15 días).
+- Sin hora (días de producción, "después de producir") → lista del turno (Tortas, Insumos, registro de ruedas en Armado).
+- Nuevo: repetición "cada 15 días". Arreglo: terminar una tarea programada antes de su hora ya no corta la cadena.
+- Las 14 plantillas de ejemplo quedaron pausadas (no borradas). Las tareas del CEO salen en el Inicio con su hora.
+- Horas que el documento no traía y se pusieron: CEO "inicio de jornada" 3:00 p. m., "durante la operación" 6:00 p. m., martes del CEO 3:00 p. m.; aseo de martes 3:00 p. m. (tarde) y 9:00 a. m. (Tortas/Insumos); baños 10:00 p. m.; "antes de abrir" 3:20 p. m. Se cambian en Tareas.
+- **Aplicar 028 en Supabase antes del push.**

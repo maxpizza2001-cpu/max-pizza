@@ -77,7 +77,7 @@ function FilaTarea({ t }: { t: any }) {
         <div style={{ minWidth: 0 }}>
           <b>{t.titulo}</b> {t.origen === 'automatica' && <span className="texto-sec">· automática</span>}
           <div className="texto-sec" style={{ fontSize: 12.5 }}>
-            {t.hora_programada && `⏰ ${hora(t.hora_programada)}${t.recordatorio_en ? (t.recordatorio_enviado ? ' · recordatorio enviado' : ' · recordatorio ' + hora(t.recordatorio_en)) : ''}${t.repeticion ? ' · se repite ' + (t.repeticion === 'diaria' ? 'cada día' : 'cada semana') : ''} · `}
+            {t.hora_programada && `⏰ ${hora(t.hora_programada)}${t.recordatorio_en ? (t.recordatorio_enviado ? ' · recordatorio enviado' : ' · recordatorio ' + hora(t.recordatorio_en)) : ''}${t.repeticion ? ' · se repite ' + (t.repeticion === 'diaria' ? 'cada día' : t.repeticion === 'quincenal' ? 'cada 15 días' : 'cada semana') : ''} · `}
             {t.detalle && `${t.detalle} · `}Recibida {hora(t.creada_en)}{t.asignada ? ` · para ${t.asignada.nombre}` : ' · para el área'}
             {t.tomada && ` · empezó ${t.tomada.nombre} ${hora(t.tomada_en)}`}
             {t.terminada && ` · terminó ${t.terminada.nombre} ${hora(t.terminada_en)}`}
@@ -127,7 +127,7 @@ function CamposHorario({ h, onCambio }: { h: Horario; onCambio: (h: Horario) => 
         <input type="time" value={h.recordarHora} onChange={(e) => onCambio({ ...h, recordarHora: e.target.value })} /></div>}
       <div className="campo" style={{ flex: 1 }}><label>Repetir</label>
         <select value={h.repeticion} onChange={(e) => onCambio({ ...h, repeticion: e.target.value })}>
-          <option value="">No se repite</option><option value="diaria">Todos los días</option><option value="semanal">Cada semana</option>
+          <option value="">No se repite</option><option value="diaria">Todos los días</option><option value="semanal">Cada semana</option><option value="quincenal">Cada 15 días</option>
         </select></div>
     </div>}
   </>;

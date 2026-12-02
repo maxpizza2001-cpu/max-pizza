@@ -18,6 +18,12 @@ async function preparar() {
   return { b, S, u };
 }
 
+// Deja solo las plantillas de ejemplo del montaje (sin las tareas operativas reales) para probar el mecanismo
+async function soloPlantillasDeEjemplo(b) {
+  await b.q(`delete from tareas where repeticion is not null`);
+  await b.q(`update plantillas_checklist set activa = (orden < 10)`);
+}
+
 const linea = (producto_id, cantidad, observacion) => ({ producto_id, cantidad, observacion });
 
 test('1 · Por cobrar muestra solo la mesa con pedido enviado y saldo', async () => {
@@ -177,6 +183,7 @@ test('5 · Administración cambia el mínimo de 7 a 10 cuando quedan 8: se crea 
 
 test('6 · 2 de 4 listas · 50 % y llega una automática → 2 de 5 · 40 %', async () => {
   const { b, S, u } = await preparar();
+  await soloPlantillasDeEjemplo(b);
   await b.como(u.insumos);
   await b.rpc('iniciar_turno', { p_sede: S, p_rol: 'insumos' });           // 2 tareas de plantilla
   await b.como(u.admin);
@@ -325,6 +332,7 @@ test('Extra · Cancelar: antes de preparar libera la reserva; después queda com
 
 test('Extra · Turnos, base de caja y gastos: efectivo esperado', async () => {
   const { b, S, u } = await preparar();
+  await soloPlantillasDeEjemplo(b);
   await b.como(u.caja);
   await b.rpc('iniciar_turno', { p_sede: S, p_rol: 'caja' });
   const tBase = await b.uno(`select id from tareas where titulo = 'Registrar base' and sede_id = $1`, [S]);
@@ -983,4 +991,50 @@ test('V2 · Catálogo: duplicar, precios masivos, copiar entre sedes, ordenar e 
   await b.q(`select * from productos_importar($1, true)`, [filas]);
   assert.equal((await b.uno(`select count(*)::int n from productos where nombre = 'Pizza Nueva'`)).n, 1);
   assert.equal(Number((await b.uno(`select precio from productos_sede where producto_id = $1 and sede_id = $2`, [haw, S])).precio), 8000);
+});
+
+test('Tareas operativas: cargadas por cargo, sin inventario duplicado, cierre a las 10 p. m. y la cadena no se corta', async () => {
+  const { b, S, u } = await preparar();
+  const R = b.sedes['El Refugio'];
+  const prog = await b.q(`select sede_id, rol, titulo, prioridad, repeticion, to_char(hora_programada at time zone 'America/Bogota', 'HH24:MI') h,
+                                 extract(dow from hora_programada at time zone 'America/Bogota')::int dia, detalle
+                          from tareas where repeticion is not null`);
+  const de = (rol, t) => prog.filter((x) => x.rol === rol && x.titulo.startsWith(t));
+  // Cada cargo en cada sede; CEO solo una vez
+  assert.equal(de('caja', 'Preparar caja').length, 2);
+  assert.ok(de('caja', 'Preparar caja').some((x) => x.sede_id === R));
+  assert.equal(de('ceo', 'Revisar novedades del día anterior').length, 1);
+  // Cierres a las 10 p. m.; aperturas antes de las 3:30
+  assert.ok(prog.filter((x) => /Cierre/.test(x.detalle ?? '')).every((x) => x.h === '22:00'));
+  assert.ok(prog.filter((x) => /Apertura|Antes de/.test(x.detalle ?? '')).every((x) => x.h < '15:30'));
+  // Armado lava sus utensilios y los de Comidas rápidas; Comidas rápidas no lava utensilios ni hace limpieza profunda diaria
+  assert.equal(de('armado', 'Lavar los utensilios utilizados por Comidas rápidas').length, 2);
+  assert.ok(!prog.some((x) => x.rol === 'rapidas' && /lavar|utensilio/i.test(x.titulo)));
+  assert.ok(prog.filter((x) => x.rol === 'rapidas' && /^Limpieza profunda/.test(x.titulo)).every((x) => x.repeticion === 'quincenal' && x.dia === 2));
+  // Baños: mesero martes y sábado, armado jueves y domingo
+  assert.deepEqual([...new Set(de('mesero', 'Limpieza de baños').map((x) => x.dia))].sort(), [2, 6]);
+  assert.deepEqual([...new Set(de('armado', 'Limpieza de baños').map((x) => x.dia))].sort(), [0, 4]);
+  // Sin tareas de inventario, ni para Administración o Domiciliario
+  assert.ok(!prog.some((x) => /inventario de|faltante|stock/i.test(x.titulo) && x.rol !== 'armado'));
+  assert.ok(!prog.some((x) => ['admin', 'domiciliario'].includes(x.rol)));
+  // Ejemplos viejos pausados; tortas en la lista del turno
+  assert.equal((await b.uno(`select count(*)::int n from plantillas_checklist where titulo = 'Limpiar plancha y freidora' and activa`)).n, 0);
+  assert.ok((await b.uno(`select count(*)::int n from plantillas_checklist where rol = 'tortas' and activa`)).n >= 5);
+
+  // Si la terminan antes de la hora, igual se crea la del día siguiente
+  const t = de('caja', 'Preparar caja').find((x) => x.sede_id === S);
+  const id = (await b.uno(`select id from tareas where sede_id = $1 and titulo = $2 and repeticion is not null`, [S, t.titulo])).id;
+  await b.q(`update tareas set estado = 'lista', recordatorio_en = now() - interval '1 minute' where id = $1`, [id]);
+  await b.q(`select enviar_recordatorios()`);
+  const sig = await b.uno(`select (hora_programada - (select hora_programada from tareas where id = $1)) dif, estado from tareas
+                           where sede_id = $2 and titulo = $3 and repeticion = 'diaria'`, [id, S, t.titulo]);
+  assert.equal(sig.estado, 'pendiente');
+  assert.equal((await b.uno(`select count(*)::int n from notificaciones where ref_id = $1`, [id])).n, 0, 'no avisa una tarea ya terminada');
+  // Cada 15 días
+  const p = (await b.uno(`select id from tareas where sede_id = $1 and titulo = 'Limpieza profunda de plancha' and repeticion is not null`, [S])).id;
+  await b.q(`update tareas set recordatorio_en = now() - interval '1 minute' where id = $1`, [p]);
+  await b.q(`select enviar_recordatorios()`);
+  assert.equal((await b.uno(`select extract(day from n.hora_programada - v.hora_programada)::int d from tareas v, tareas n
+    where v.id = $1 and n.sede_id = $2 and n.titulo = 'Limpieza profunda de plancha' and n.repeticion = 'quincenal'`, [p, S])).d, 14);
+  void u;
 });
