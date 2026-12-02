@@ -56,6 +56,11 @@ export function useCatalogo(sede: string) {
       sb.from('recetas').select('producto_id, receta_detalles(insumo_id, cantidad, ubicacion)').eq('vigente', true),
       sb.from('v_saldos').select('ubicacion, insumo_id, disponible').eq('sede_id', sede),
     ]);
+    const clave = 'mp.catalogo.' + sede;
+    if (ps.error || !ps.data) {   // sin señal: el último catálogo que se cargó bien
+      try { const c = JSON.parse(localStorage.getItem(clave) ?? 'null'); if (c) setProductos(c); } catch { /* sin copia */ }
+      return;
+    }
     const saldo = new Map((ss.data ?? []).map((s: any) => [`${s.ubicacion}/${s.insumo_id}`, Number(s.disponible)]));
     const receta = new Map((rs.data ?? []).map((r: any) => [r.producto_id, r.receta_detalles as any[]]));
     const lista: Producto[] = (ps.data ?? []).map((x: any) => {
@@ -69,6 +74,7 @@ export function useCatalogo(sede: string) {
         tipo: p.categorias?.tipo ?? 'pizza', precio: Number(x.precio), disponible, _orden: p.categorias?.orden ?? 0 } as Producto & { _orden: number };
     }).sort((a: any, b: any) => a._orden - b._orden || a.nombre.localeCompare(b.nombre, 'es'));
     setProductos(lista);
+    try { localStorage.setItem(clave, JSON.stringify(lista)); } catch { /* sin espacio */ }
   }, [sede]);
   useEnVivo(`catalogo-${sede}`, [{ tabla: 'saldos_stock', filtro: `sede_id=eq.${sede}` }], cargar);
   useEffect(() => { cargar(); }, [cargar]);

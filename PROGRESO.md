@@ -527,3 +527,10 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Las 14 plantillas de ejemplo quedaron pausadas (no borradas). Las tareas del CEO salen en el Inicio con su hora.
 - Horas que el documento no traía y se pusieron: CEO "inicio de jornada" 3:00 p. m., "durante la operación" 6:00 p. m., martes del CEO 3:00 p. m.; aseo de martes 3:00 p. m. (tarde) y 9:00 a. m. (Tortas/Insumos); baños 10:00 p. m.; "antes de abrir" 3:20 p. m. Se cambian en Tareas.
 - **Aplicar 028 en Supabase antes del push.**
+
+## 2026-12-01 · Sin wifi y dividir la cuenta
+- **Pedidos sin señal (Mesero):** si no hay internet, el pedido se guarda en el celular (`lib/cola.ts`) y se manda solo al volver la señal; nunca se duplica (mismo `operacion_id`). Franja arriba con lo que espera señal; si la base lo rechaza, se puede reintentar o descartar.
+- El catálogo se guarda en el celular para tomar pedidos sin señal; el service worker guarda la app para que abra sin internet.
+- **Dividir la cuenta por productos (Caja):** cada persona escoge lo suyo y paga eso (pago parcial normal); lo pagado por persona se recuerda en ese dispositivo. Imprime la parte de cada uno.
+- Sin cambios en la base. **Falta probarlo con una cuenta de Mesero y una de Caja.**
+- Pendientes: avisos con celular bloqueado en la APK (Firebase, con la cuenta de Google de Max Pizza) e impresora automática (no hay impresora todavía).

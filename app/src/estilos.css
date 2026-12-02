@@ -538,3 +538,19 @@ main.contenido .pestanas button { padding: 12px 14px; font-size: 15px; }   /* un
 main.contenido .tarjeta { border-radius: var(--radio); }
 main.contenido { display: grid; grid-template-columns: minmax(0, 1fr); }
 main.contenido:not(.pila) { display: block; }
+
+/* Sin señal: pedidos guardados esperando internet */
+.cola-senal { display: grid; gap: 6px; background: #FCEFD2; color: #6E4A00; border-bottom: 1px solid #F0D9A6; padding: 10px 18px; font-size: 14px; font-weight: 600; }
+.cola-senal b { color: #4A3200; }
+.cola-rechazado { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: #FBE4E2; color: var(--rojo); border-radius: 10px; padding: 8px 10px; }
+.cola-rechazado b { color: var(--rojo); }
+
+/* Caja · dividir la cuenta por productos */
+.dividir-lista { display: grid; gap: 6px; max-height: 320px; overflow-y: auto; }
+.dividir-item { display: flex; justify-content: space-between; gap: 10px; align-items: center; width: 100%; text-align: left; font: inherit; color: inherit;
+  background: var(--blanco); border: 1.5px solid var(--borde); border-radius: 12px; padding: 12px 14px; cursor: pointer; }
+.dividir-item:hover:not(:disabled) { border-color: var(--mostaza); }
+.dividir-item.elegida { border-color: var(--mostaza); background: #FCEFD2; font-weight: 700; }
+.dividir-item.pagada { opacity: .55; cursor: default; background: #F3EEE3; }
+.dividir-item.pagada b { color: var(--verde); }
+.dividir-item small { color: var(--gris); font-weight: 500; }

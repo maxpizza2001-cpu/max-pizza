@@ -122,14 +122,29 @@ function CuentaMesa({ c, onCerrar }: { c: PorCobrar; onCerrar: () => void }) {
   const [op, setOp] = useState(nuevaOperacion);
   const [estado, setEstado] = useState<'' | 'enviando' | 'incierto'>('');
   const [error, setError] = useState('');
+  // Dividir la cuenta por productos: cada persona escoge lo que consumió y paga eso.
+  // Lo ya pagado por persona se recuerda en este dispositivo (el cobro real queda en la base como pago parcial).
+  const [dividir, setDividir] = useState(false);
+  const [pagadas, setPagadas] = useGuardado<string[]>(`mp.division.${c.cuenta_id}`, []);
+  const [elegidas, setElegidas] = useState<string[]>([]);
 
-  useEffect(() => { setMonto(String(c.saldo)); }, [c.saldo]);
+  useEffect(() => { if (!dividir) setMonto(String(c.saldo)); }, [c.saldo, dividir]);
   useEffect(() => {
     sb.from('lineas_pedido').select('id, cantidad, precio_unit, observacion, productos(nombre)')
       .eq('cuenta_id', c.cuenta_id).eq('estado', 'activa').order('id')
       .then(({ data }) => setLineas((data ?? []).map((l: any) => ({
         id: l.id, nombre: l.productos?.nombre, cantidad: +l.cantidad, precio: +l.precio_unit, observacion: l.observacion }))));
   }, [c.cuenta_id, c.total]);
+
+  // Cada unidad por separado (2 gaseosas = 2 renglones) para poder repartirlas
+  const unidades = lineas.flatMap((l) => Array.from({ length: Math.round(l.cantidad) }, (_, i) => ({ k: `${l.id}:${i}`, nombre: l.nombre, precio: l.precio, obs: l.observacion })));
+  const libres = unidades.filter((u) => !pagadas.includes(u.k));
+  const sumaElegidas = unidades.filter((u) => elegidas.includes(u.k)).reduce((t, u) => t + u.precio, 0);
+  const elegir = (k: string) => {
+    const n = elegidas.includes(k) ? elegidas.filter((x) => x !== k) : [...elegidas, k];
+    setElegidas(n); setMonto(String(Math.min(c.saldo, unidades.filter((u) => n.includes(u.k)).reduce((t, u) => t + u.precio, 0))));
+  };
+  const marcarPagadas = () => { if (dividir && elegidas.length) { setPagadas([...pagadas, ...elegidas]); setElegidas([]); setMonto('0'); } };
 
   // Agrupa por producto para leerlo rápido
   const agrupadas = Object.values(lineas.reduce<Record<string, { nombre: string; cantidad: number; valor: number }>>((acc, l) => {
@@ -143,8 +158,8 @@ function CuentaMesa({ c, onCerrar }: { c: PorCobrar; onCerrar: () => void }) {
     setError(''); setEstado('enviando');
     try {
       await rpc('confirmar_cobro', { p_op: op, p_cuenta: c.cuenta_id, p_monto: Number(monto), p_medio: medio });
-      setOp(nuevaOperacion()); setEstado('');
-      if (Number(monto) >= c.saldo) onCerrar();
+      setOp(nuevaOperacion()); setEstado(''); marcarPagadas();
+      if (Number(monto) >= c.saldo) { setPagadas([]); onCerrar(); }
     } catch (e) {
       const m = (e as Error).message;
       if (/conexión/i.test(m)) { setEstado('incierto'); setError('No se sabe si el cobro quedó registrado.'); }
@@ -156,7 +171,7 @@ function CuentaMesa({ c, onCerrar }: { c: PorCobrar; onCerrar: () => void }) {
     setError('');
     try {
       const r = await rpc('consultar_operacion', { p_op: op });
-      if (r) { setOp(nuevaOperacion()); setEstado(''); onCerrar(); }
+      if (r) { setOp(nuevaOperacion()); setEstado(''); marcarPagadas(); onCerrar(); }
       else { setEstado(''); setError('El cobro NO quedó registrado. Puedes intentarlo de nuevo.'); }
     } catch (e) { setError((e as Error).message); }
   }
@@ -173,6 +188,30 @@ function CuentaMesa({ c, onCerrar }: { c: PorCobrar; onCerrar: () => void }) {
           <button className="btn btn-suave" style={{ padding: '6px 12px' }} onClick={onCerrar}>Cerrar</button>
         </div>
       </div>
+      <div className="pestanas" role="tablist">
+        <button className={!dividir ? 'activa' : ''} onClick={() => { setDividir(false); setElegidas([]); }}>Cuenta completa</button>
+        <button className={dividir ? 'activa' : ''} onClick={() => { setDividir(true); setElegidas([]); setMonto('0'); }}>👥 Dividir por productos</button>
+      </div>
+      {dividir ? (
+        <div className="pila" style={{ gap: 8 }}>
+          <div className="texto-sec" style={{ fontSize: 13.5 }}>Toca lo que consumió esta persona. Al cobrar, sus productos quedan marcados como pagados.</div>
+          <div className="dividir-lista">
+            {unidades.map((u) => {
+              const pagada = pagadas.includes(u.k), sel = elegidas.includes(u.k);
+              return (
+                <button key={u.k} disabled={pagada} className={'dividir-item' + (sel ? ' elegida' : '') + (pagada ? ' pagada' : '')} onClick={() => elegir(u.k)}>
+                  <span>{pagada ? '✓ ' : sel ? '● ' : '○ '}{u.nombre}{u.obs ? <small> · {u.obs}</small> : null}</span>
+                  <b>{pagada ? 'Pagado' : plata(u.precio)}</b>
+                </button>
+              );
+            })}
+          </div>
+          <div className="fila entre total"><span>Esta persona · {elegidas.length} {elegidas.length === 1 ? 'producto' : 'productos'}</span><span>{plata(sumaElegidas)}</span></div>
+          <div className="fila entre texto-sec"><span>Falta por repartir · {libres.length} {libres.length === 1 ? 'producto' : 'productos'}</span><span>Saldo de la mesa {plata(c.saldo)}</span></div>
+          {elegidas.length > 0 && <button className="btn btn-suave" onClick={() => imprimirTicket(`Cuenta · Mesa ${mesa2(c.mesa)}`, ['Parte de una persona'],
+            [...unidades.filter((u) => elegidas.includes(u.k)).map((u) => lineaPlata(u.nombre, u.precio)), lineaPlata('TOTAL', sumaElegidas, true)], ['¡Gracias por su visita!'])}>🖨 Imprimir la parte de esta persona</button>}
+        </div>
+      ) : (
       <div>
         {agrupadas.map((l, i) => (
           <div key={i} className="fila entre linea"><span><b>{l.nombre}</b> <span className="txt-mostaza">×{l.cantidad}</span></span><span>{plata(l.valor)}</span></div>
@@ -181,9 +220,10 @@ function CuentaMesa({ c, onCerrar }: { c: PorCobrar; onCerrar: () => void }) {
         {c.pagado > 0 && <div className="fila entre texto-sec"><span>Ya pagado</span><span>{plata(c.pagado)}</span></div>}
         {c.pagado > 0 && <div className="fila entre total"><span>Saldo</span><span>{plata(c.saldo)}</span></div>}
       </div>
+      )}
       <MedioPago valor={medio} onCambio={setMedio} />
       <div className="campo">
-        <label>Valor que recibes (puede ser parcial)</label>
+        <label>{dividir ? 'Valor que paga esta persona' : 'Valor que recibes (puede ser parcial)'}</label>
         <input inputMode="numeric" value={monto} onChange={(e) => setMonto(e.target.value.replace(/\D/g, ''))} />
       </div>
       {error && <div className="error">{error}</div>}

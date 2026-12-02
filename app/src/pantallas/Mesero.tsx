@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { nuevaOperacion, rpc, sb } from '../lib/supabase';
 import { hora, mesa2, plata } from '../lib/formato';
+import { encolar, esFaltaDeSenal } from '../lib/cola';
 import { aComanda, pitar, useCatalogo, useComandas, useEnVivo, useGuardado, type Comanda, type LineaCarrito } from '../lib/datos';
 import { Productos, Resumen, TarjetaComanda, totalCarrito, Ventana } from '../componentes/Piezas';
 import { MisTareas } from '../componentes/MisTareas';
@@ -106,7 +107,7 @@ function DetalleMesa({ sede, numero, onVolver }: { sede: string; numero: number;
   const [envios, setEnvios] = useState<{ numero: number; enviado_en: string; comandas: Comanda[]; sueltas: { id: string; cantidad: number; producto: string; estado: string; observacion: string | null }[] }[]>([]);
   const [tomando, setTomando] = useState(false);
   const [b, setB] = useGuardado<Borrador>(`mp.mesero.${sede}.mesa${numero}`, { lineas: [], op: nuevaOperacion() });
-  const [estado, setEstado] = useState<'' | 'enviando' | 'enviado'>('');
+  const [estado, setEstado] = useState<'' | 'enviando' | 'enviado' | 'guardado'>('');
   const [error, setError] = useState('');
 
   const cargar = useCallback(async () => {
@@ -136,11 +137,21 @@ function DetalleMesa({ sede, numero, onVolver }: { sede: string; numero: number;
 
   async function enviar() {
     setError(''); setEstado('enviando');
+    const args = { p_op: b.op, p_sede: sede, p_mesa: numero, p_lineas: b.lineas };
+    // Sin señal: el pedido se guarda en el celular y se manda solo cuando vuelva (nunca se duplica)
+    const guardarSinSenal = () => {
+      const n = b.lineas.reduce((t, l) => t + l.cantidad, 0);
+      encolar({ op: b.op, fn: 'enviar_pedido_mesa', args, etiqueta: `Mesa ${mesa2(numero)} · ${n} ${n === 1 ? 'producto' : 'productos'}` });
+      setB({ lineas: [], op: nuevaOperacion() }); setEstado('guardado'); setTomando(false);
+      setTimeout(() => setEstado(''), 6000);
+    };
+    if (!navigator.onLine) { guardarSinSenal(); return; }
     try {
-      await rpc('enviar_pedido_mesa', { p_op: b.op, p_sede: sede, p_mesa: numero, p_lineas: b.lineas });
+      await rpc('enviar_pedido_mesa', args);
       setB({ lineas: [], op: nuevaOperacion() }); setEstado('enviado'); setTomando(false); cargar();
       setTimeout(() => setEstado(''), 2500);
     } catch (e) {
+      if (esFaltaDeSenal((e as Error).message)) { guardarSinSenal(); return; }
       setB({ ...b, pendiente: true }); setEstado('');
       setError((e as Error).message);
     }
@@ -169,6 +180,7 @@ function DetalleMesa({ sede, numero, onVolver }: { sede: string; numero: number;
       <h1 style={{ fontSize: 40 }}>Mesa {mesa2(numero)}</h1>
 
       {estado === 'enviado' && <div className="ok">✓ Enviado a preparación</div>}
+      {estado === 'guardado' && <div className="aviso">📶 Sin señal: el pedido quedó guardado en este celular y se manda solo apenas vuelva el internet.</div>}
       {b.pendiente && !tomando && <div className="aviso">Pendiente de envío. <button className="enlace" onClick={() => setTomando(true)}>Revisar y reintentar</button></div>}
 
       {!tomando && (

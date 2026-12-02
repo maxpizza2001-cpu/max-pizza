@@ -5,6 +5,7 @@ import { configurado, sb } from './lib/supabase';
 import { ROLES } from './lib/formato';
 import { Logo } from './componentes/Logo';
 import { BotonAtras } from './componentes/BotonAtras';
+import { ColaSinSenal } from './componentes/ColaSinSenal';
 import { useCapa } from './lib/atras';
 import { MiTurno } from './componentes/MiTurno';
 import { MisTareas } from './componentes/MisTareas';
@@ -157,6 +158,7 @@ function AreaDeTrabajo({ perfil }: { perfil: string }) {
           <button className="chip-sede chip-salir" onClick={salir}>Salir</button>
         </div>
       </header>
+      <ColaSinSenal />
 
       {/* Cambio rápido de sede: solo aparece si esta persona tiene 2 o más sedes en esta área */}
       {area && !esAdmin(area.rol) && sedesArea.length > 1 && (

@@ -28,3 +28,27 @@ self.addEventListener('notificationclick', (e) => {
     return self.clients.openWindow(url);
   })());
 });
+
+// ───────── Abrir la app sin internet ─────────
+// Las páginas se piden primero a internet (siempre la versión nueva) y, si no hay señal, se usa la última guardada.
+// Los archivos de /assets/ tienen nombre único por versión: se guardan y se sirven del celular.
+const CACHE = 'maxpizza-app-v1';
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;            // la base de datos y otros sitios no se tocan
+  if (req.mode === 'navigate') {
+    e.respondWith(fetch(req).then((r) => {
+      const copia = r.clone(); caches.open(CACHE).then((c) => c.put(url.pathname === '/pedir' ? '/pedir' : '/', copia));
+      return r;
+    }).catch(() => caches.match(url.pathname === '/pedir' ? '/pedir' : '/').then((r) => r || caches.match('/'))));
+    return;
+  }
+  if (url.pathname.startsWith('/assets/') || /\.(png|svg|ico|webp|woff2?)$/.test(url.pathname)) {
+    e.respondWith(caches.match(req).then((r) => r || fetch(req).then((res) => {
+      if (res.ok) { const copia = res.clone(); caches.open(CACHE).then((c) => c.put(req, copia)); }
+      return res;
+    })));
+  }
+});

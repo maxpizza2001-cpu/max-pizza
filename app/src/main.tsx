@@ -20,6 +20,8 @@ const esTienda = window.location.pathname.replace(/\/+$/, '') === '/pedir';
 })();
 const Tienda = lazy(() => import('./tienda/Tienda').then((m) => ({ default: m.Tienda })));
 const AppInterna = lazy(() => import('./App'));
+// Guarda la app en el celular para que abra aunque no haya internet (y recibe los avisos)
+if ('serviceWorker' in navigator && !esTienda) window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
 
 function Cargando() {
   return <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: esTienda ? '#FBFAF7' : '#FFFEFB', color: '#6B665D',
