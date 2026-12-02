@@ -1038,3 +1038,14 @@ test('Tareas operativas: cargadas por cargo, sin inventario duplicado, cierre a 
     where v.id = $1 and n.sede_id = $2 and n.titulo = 'Limpieza profunda de plancha' and n.repeticion = 'quincenal'`, [p, S])).d, 14);
   void u;
 });
+
+test('Avisos APK: un celular con Firebase se guarda como fcm:<token> y recibe sus avisos', async () => {
+  const { b, S, u } = await preparar();
+  await b.como(u.mesero);
+  await b.rpc('push_guardar', { p_sede: S, p_rol: 'mesero', p_endpoint: 'fcm:token-de-prueba-1234567890', p_p256dh: 'fcm', p_auth: 'fcm' });
+  await assert.rejects(b.rpc('push_guardar', { p_sede: S, p_rol: 'mesero', p_endpoint: 'fcm:', p_p256dh: 'fcm', p_auth: 'fcm' }), /inválida/);
+  await assert.rejects(b.rpc('push_guardar', { p_sede: S, p_rol: 'mesero', p_endpoint: 'javascript:alert(1)', p_p256dh: 'x', p_auth: 'x' }), /inválida/);
+  assert.equal(await b.rpc('push_probar', {}), 1);
+  const n = await b.uno(`select id from notificaciones where tipo = 'prueba' order by creada_en desc limit 1`);
+  assert.deepEqual((await b.q(`select endpoint from push_destinos($1)`, [n.id])).map((x) => x.endpoint), ['fcm:token-de-prueba-1234567890']);
+});

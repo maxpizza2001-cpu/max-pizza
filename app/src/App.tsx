@@ -6,6 +6,8 @@ import { ROLES } from './lib/formato';
 import { Logo } from './componentes/Logo';
 import { BotonAtras } from './componentes/BotonAtras';
 import { ColaSinSenal } from './componentes/ColaSinSenal';
+import { iniciarAvisosApk } from './lib/avisosApk';
+iniciarAvisosApk();
 import { useCapa } from './lib/atras';
 import { MiTurno } from './componentes/MiTurno';
 import { MisTareas } from './componentes/MisTareas';

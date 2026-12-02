@@ -29,3 +29,6 @@ export function useAbrir(tipo: string): [string | null, () => void] {
   }, [tipo]);
   return [v, () => { pendiente = null; setV(null); }];
 }
+
+/** Abre lo que pide un aviso tocado en la app instalada (APK con Firebase). */
+export function pedirAbrir(v: string) { pendiente = v; oyentes.forEach((f) => f(v)); }

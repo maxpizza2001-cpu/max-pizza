@@ -534,3 +534,9 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - **Dividir la cuenta por productos (Caja):** cada persona escoge lo suyo y paga eso (pago parcial normal); lo pagado por persona se recuerda en ese dispositivo. Imprime la parte de cada uno.
 - Sin cambios en la base. **Falta probarlo con una cuenta de Mesero y una de Caja.**
 - Pendientes: avisos con celular bloqueado en la APK (Firebase, con la cuenta de Google de Max Pizza) e impresora automática (no hay impresora todavía).
+
+## 2026-12-02 · Avisos en la APK con Firebase
+- Proyecto Firebase **max-pizza-f8678** (cuenta Google de Max Pizza), app Android `com.maxpizza.app`; `app/android/app/google-services.json` (config pública, no es secreta).
+- APK: `@capacitor/push-notifications`, canal "avisos" con sonido/vibración; el celular se guarda como `fcm:<token>` (`lib/avisosApk.ts`). Tocar el aviso abre lo exacto.
+- Función `avisar`: manda por Firebase a los `fcm:` (secreto **FIREBASE_SERVICE_ACCOUNT** = JSON de la cuenta de servicio) y por Web Push a los de Chrome.
+- Migración 029: `push_guardar` acepta `fcm:`. Pasos: aplicar 029 → desplegar `avisar` → el dueño guarda el secreto → push → instalar la APK nueva.
