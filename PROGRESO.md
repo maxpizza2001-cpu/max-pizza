@@ -560,3 +560,4 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Ventas reales (`rendimiento_catalogo`): unidades e ingresos por período, sede, canal ("mercado" = mesa · mostrador · para llevar · tienda online), categoría y producto. No cuenta cancelados ni online anulados; comandas de papel sí.
 - Filtros: día, semana, mes, año, rango; canal, categoría, producto; sede (menú). Cifras, "Lo que dicen los números" (más vende ≠ más ingresa, bajan/suben, categoría líder, baja rotación, diferencias entre sedes), evolución, más/menos vendidos, ingresos y participación, por categoría y canal, comparación de sedes, tabla con ganancia.
 - Ganancia (`costo_productos`): receta × precio más bajo de proveedores; si falta un precio dice cuál, no inventa. Menos de 10 unidades: "pocos registros para concluir".
+- **PENDIENTE: aplicar 032 en Supabase y luego push** (la sesión de Supabase se cerró; nada de 032 está publicado todavía).
