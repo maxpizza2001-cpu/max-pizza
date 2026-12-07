@@ -69,16 +69,22 @@ export function Mesero({ sede, perfil }: { sede: string; perfil: string }) {
 
 // ───────── Mesas de la sede ─────────
 function Mesas({ sede, onAbrir }: { sede: string; onAbrir: (n: number) => void }) {
-  const [mesas, setMesas] = useState<Mesa[]>([]);
+  const clave = 'mp.mesas.' + sede;
+  const [mesas, setMesas] = useState<Mesa[]>(() => { try { return JSON.parse(localStorage.getItem(clave) ?? '[]'); } catch { return []; } });
+  const [sinSenal, setSinSenal] = useState(false);
   const cargar = useCallback(async () => {
-    const [{ data: ms }, { data: cs }] = await Promise.all([
+    const [{ data: ms, error: e1 }, { data: cs }] = await Promise.all([
       sb.from('mesas').select('id, numero').eq('sede_id', sede).eq('activa', true).order('numero'),
       sb.from('cuentas').select('id, mesa_id, estado, total, pagado').eq('sede_id', sede).eq('tipo', 'mesa').in('estado', ['abierta', 'pagada']),
     ]);
-    setMesas((ms ?? []).map((m: any) => {
+    if (e1 || !ms) { setSinSenal(true); return; }   // sin señal: se quedan las mesas guardadas
+    setSinSenal(false);
+    const lista = ms.map((m: any) => {
       const c = (cs ?? []).find((x: any) => x.mesa_id === m.id);
       return { numero: m.numero, cuenta: c ? { id: c.id, estado: c.estado, total: +c.total, pagado: +c.pagado } : null };
-    }));
+    });
+    setMesas(lista);
+    try { localStorage.setItem(clave, JSON.stringify(lista)); } catch { /* sin espacio */ }
   }, [sede]);
   useEnVivo(`mesas-${sede}`, [{ tabla: 'cuentas', filtro: `sede_id=eq.${sede}` }], cargar);
   useEffect(() => { cargar(); }, [cargar]);
@@ -86,6 +92,7 @@ function Mesas({ sede, onAbrir }: { sede: string; onAbrir: (n: number) => void }
   return (
     <>
       <h1>Mesas</h1>
+      {sinSenal && <div className="aviso">📶 Sin internet: las mesas pueden no estar al día. Puedes tomar pedidos: se guardan y se mandan solos al volver la señal.</div>}
       <div className="rejilla-mesas">
         {mesas.map((m) => (
           <button key={m.numero} className={'mesa ' + (m.cuenta ? (m.cuenta.estado === 'pagada' ? 'pagada' : 'ocupada') : 'libre')} onClick={() => onAbrir(m.numero)}>

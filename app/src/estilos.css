@@ -572,3 +572,10 @@ main.contenido:not(.pila) { display: block; }
 .contador-grande button { width: 56px; height: 56px; font-size: 28px; }
 .contador-grande input { width: 90px; height: 56px; font: 800 30px 'Montserrat', sans-serif; text-align: center; }
 @media (max-width: 380px) { .torta-num { font-size: 42px; } }
+
+.cola-pregunta { display: grid; gap: 8px; background: var(--blanco); border: 2px solid var(--mostaza); border-radius: 12px; padding: 10px 12px; color: var(--negro); }
+.cola-pregunta .btn { padding: 10px 14px; font-size: 14px; }
+
+/* Caja · comandas de papel */
+.papel-datos { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 10px; }
+@media (max-width: 560px) { .papel-datos { grid-template-columns: 1fr 1fr; } .papel-datos > :first-child { grid-column: 1 / -1; } }

@@ -546,3 +546,11 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Botón "⬇ Coger tortas de Producción": tipo + cantidad (− / +) → usa `trasladar` Tortas → Armado (queda el movimiento con quién y cuándo).
 - `registrar_armado` ahora gasta las tortas de Armado (antes de Tortas): cada torta se descuenta una sola vez.
 - **Al publicar, Armado arranca con 0 tortas propias: debe coger tortas antes de registrar ruedas.** Aplicar 030 y hacer push seguidos.
+
+## 2026-12-06 · Sin luz / sin internet: todo revisado + comandas de papel (migración 031)
+- Arreglo: sin internet la pantalla de Mesas salía vacía → ahora usa la última lista guardada (con aviso).
+- Cola sin señal: renueva la sesión antes de mandar; si un pedido lleva más de 5 min sin llegar, primero revisa si ya había llegado (`consultar_operacion`) y si no, el mesero decide "mandarlo a cocina" o "se hizo en papel". Nunca se duplica.
+- Caja → "📝 Comandas de papel": n.º de talonario, día y hora, mesa/mostrador/llevar, productos, pago; revisar → registrar. Registra la venta, descuenta inventario y cobro; no va a cocina ni avisa; no deja repetir el mismo n.º del mismo día; registra aunque el sistema dijera que no alcanzaba o estaba agotado.
+- `registrar_comanda_papel`, `comandas_papel`; "modo papel" solo dentro de esa operación (`exigir_disponible`, `crear_envio`, `notificar`, `trg_comanda_armado`).
+- `docs/PLAN-CONTINGENCIA.md` para imprimir (niveles 1, 2, 3 y cómo pasar las comandas).
+- Aplicar 031 antes del push. Falta revisarlo en pantalla con cuentas de Mesero y Caja.

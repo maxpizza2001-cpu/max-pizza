@@ -5,6 +5,7 @@ import { pitar, useCatalogo, useComandas, useEnVivo, useGuardado, type LineaCarr
 import { MedioPago, Productos, Resumen, TarjetaComanda, totalCarrito, Ventana } from '../componentes/Piezas';
 import { MisTareas } from '../componentes/MisTareas';
 import { MiTurno } from '../componentes/MiTurno';
+import { ComandasPapel } from './CajaPapel';
 import { cambiarAncho, ancho, imprimirTicket, lineaPlata, type LineaTicket } from '../lib/imprimir';
 import { PedidosOnline } from '../componentes/PedidosOnline';
 
@@ -19,7 +20,7 @@ export function Caja({ sede, perfil }: { sede: string; perfil: string }) {
   const productos = useCatalogo(sede);
   const [porCobrar, setPorCobrar] = useState<PorCobrar[]>([]);
   const [abierta, setAbierta] = useState<string | null>(null);
-  const [ventana, setVentana] = useState<null | 'base' | 'gastos' | 'tareas' | 'horno' | 'pedido'>(null);
+  const [ventana, setVentana] = useState<null | 'base' | 'gastos' | 'tareas' | 'horno' | 'pedido' | 'papel'>(null);
   const [turnoCaja, setTurnoCaja] = useState<{ id: string; base: number; efectivo_esperado: number; cobrado: number; gastos: number; abierto_en: string } | null>(null);
   const { comandas: horno } = useComandas(sede, { estacion: 'horno', estados: ['nueva', 'en_preparacion'] });
 
@@ -53,7 +54,8 @@ export function Caja({ sede, perfil }: { sede: string; perfil: string }) {
           <div className="fila accesos">
             <button onClick={() => setVentana('base')}>{turnoCaja ? '💵 Resumen y cierre' : 'Base'}</button>·
             <button onClick={() => setVentana('gastos')}>Gastos</button>·
-            <button onClick={() => setVentana('tareas')}>Tareas</button>
+            <button onClick={() => setVentana('tareas')}>Tareas</button>·
+            <button onClick={() => setVentana('papel')}>📝 Comandas de papel</button>
           </div>
         </div>
         <div className="fila envolver">
@@ -100,6 +102,7 @@ export function Caja({ sede, perfil }: { sede: string; perfil: string }) {
         </Ventana>
       )}
       {ventana === 'pedido' && <NuevoPedido sede={sede} productos={productos} onCerrar={() => setVentana(null)} onEnviado={setEnviado} />}
+      {ventana === 'papel' && <ComandasPapel sede={sede} productos={productos} onCerrar={() => setVentana(null)} />}
       {ventana === 'base' && <Base sede={sede} turno={turnoCaja} onCerrar={() => setVentana(null)} />}
       {ventana === 'gastos' && <Gastos sede={sede} onCerrar={() => setVentana(null)} />}
       {ventana === 'tareas' && (

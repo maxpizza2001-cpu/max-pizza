@@ -1085,3 +1085,66 @@ test('Tortas · Armado coge 10 tortas grandes: bajan en Producción, suben en Ar
   await b.como(u.mesero);
   await assert.rejects(cogerTortas(b, S, 'torta_grande', 1));
 });
+
+test('Papel · comanda de mesa ya pagada: venta e inventario sin pasar por cocina, sin avisos, y no se registra dos veces', async () => {
+  const { b, S, u } = await preparar();
+  const haw = await b.producto('Porción Hawaiana');
+  const gas = await b.producto('Gaseosa');
+  const antes = (await b.saldo(S, 'armado', 'porc_hawaiana')).fisico;
+  const notifAntes = (await b.uno(`select count(*)::int n from notificaciones`)).n;
+  await b.como(u.caja);
+  await b.rpc('abrir_caja', { p_op: op(), p_sede: S, p_base: 50000 }).catch(() => b.rpc('registrar_base', { p_op: op(), p_sede: S, p_base: 50000 }));
+  const hora = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
+  const lineas = JSON.stringify([{ producto_id: haw, cantidad: 2 }, { producto_id: gas, cantidad: 1 }]);
+  const r = await b.rpc('registrar_comanda_papel', { p_op: op(), p_sede: S, p_tipo: 'mesa', p_mesa: 3, p_lineas: lineas, p_talonario: 'c-015', p_hora: hora, p_medio: 'efectivo' });
+  // Inventario descontado de verdad (físico), sin reservas pendientes
+  assert.equal((await b.saldo(S, 'armado', 'porc_hawaiana')).fisico, antes - 2);
+  assert.equal((await b.saldo(S, 'armado', 'porc_hawaiana')).reservado, 0);
+  // No aparece en cocina ni en "Por cobrar"; quedó con la hora y el número del talonario
+  assert.equal((await b.uno(`select count(*)::int n from comandas where pedido_id = $1 and estado <> 'entregada'`, [r.pedido_id])).n, 0);
+  assert.deepEqual(await b.q(`select mesa from v_por_cobrar where sede_id = $1`, [S]), []);
+  const pe = await b.uno(`select origen, talonario, enviado_en from pedidos where id = $1`, [r.pedido_id]);
+  assert.equal(pe.origen, 'papel'); assert.equal(pe.talonario, 'C-015');
+  assert.equal(new Date(pe.enviado_en).toISOString(), hora);
+  // Cobro registrado y mesa libre
+  assert.equal(Number(r.cobrado), 2 * 7000 + Number((await b.uno(`select precio from productos_sede where producto_id = $1 and sede_id = $2`, [gas, S])).precio));
+  assert.equal((await b.uno(`select count(*)::int n from cuentas c join mesas m on m.id = c.mesa_id where m.numero = 3 and c.sede_id = $1 and c.estado in ('abierta','pagada')`, [S])).n, 0);
+  // Ningún aviso de cocina
+  assert.equal((await b.uno(`select count(*)::int n from notificaciones where tipo in ('comanda','listo')`)).n, 0);
+  void notifAntes;
+  // La misma comanda de papel del mismo día no se puede registrar otra vez (ni en minúscula)
+  await assert.rejects(b.rpc('registrar_comanda_papel', { p_op: op(), p_sede: S, p_tipo: 'mesa', p_mesa: 4, p_lineas: lineas, p_talonario: 'C-015', p_hora: hora, p_medio: 'efectivo' }), /ya está registrada/);
+  // Reintento de la misma operación (doble toque / sin señal): devuelve lo mismo, no duplica
+  const op1 = op();
+  const a1 = await b.rpc('registrar_comanda_papel', { p_op: op1, p_sede: S, p_tipo: 'llevar', p_mesa: null, p_lineas: JSON.stringify([{ producto_id: gas, cantidad: 1 }]), p_talonario: 'C-016', p_hora: hora, p_medio: 'nequi' });
+  const a2 = await b.rpc('registrar_comanda_papel', { p_op: op1, p_sede: S, p_tipo: 'llevar', p_mesa: null, p_lineas: JSON.stringify([{ producto_id: gas, cantidad: 1 }]), p_talonario: 'C-016', p_hora: hora, p_medio: 'nequi' });
+  assert.equal(a1.pedido_id, a2.pedido_id);
+  assert.equal((await b.uno(`select count(*)::int n from pagos where operacion_id = $1`, [op1])).n, 1);
+  // La lista de comandas de papel las muestra
+  assert.equal((await b.q(`select * from comandas_papel($1, current_date - 1)`, [S])).length, 2);
+});
+
+test('Papel · se registra aunque el sistema dijera que no alcanzaba o estaba agotado; mesa sin pagar queda en Por cobrar; solo Caja', async () => {
+  const { b, S, u } = await preparar();
+  const haw = await b.producto('Porción Hawaiana');
+  await b.como(u.admin);
+  await b.rpc('ajustar_stock', { p_op: op(), p_sede: S, p_ubicacion: 'armado', p_insumo: await b.insumo('porc_hawaiana'), p_nuevo: 1, p_motivo: 'Prueba' });
+  await b.q(`update productos_sede set disponible = false where producto_id = $1 and sede_id = $2`, [haw, S]);
+  const lineas = JSON.stringify([{ producto_id: haw, cantidad: 3 }]);
+  const hora = new Date().toISOString();
+  await b.como(u.mesero);
+  await assert.rejects(b.rpc('registrar_comanda_papel', { p_op: op(), p_sede: S, p_tipo: 'mesa', p_mesa: 5, p_lineas: lineas, p_talonario: '201', p_hora: hora, p_medio: null }), /permiso/);
+  await b.como(u.caja);
+  // Un pedido normal no deja (no alcanza / agotado), uno de papel sí (ya se vendió)
+  await assert.rejects(b.rpc('enviar_pedido_mesa', { p_op: op(), p_sede: S, p_mesa: 6, p_lineas: lineas }));
+  await b.rpc('registrar_comanda_papel', { p_op: op(), p_sede: S, p_tipo: 'mesa', p_mesa: 5, p_lineas: lineas, p_talonario: '201', p_hora: hora, p_medio: null });
+  assert.equal((await b.saldo(S, 'armado', 'porc_hawaiana')).fisico, -2, 'el saldo queda negativo: se ve que hay que contar');
+  assert.deepEqual((await b.q(`select mesa, saldo::float from v_por_cobrar where sede_id = $1`, [S])).map((x) => [x.mesa, x.saldo]), [[5, 21000]]);
+  // Después de eso, un pedido normal sigue bloqueado si no alcanza (el modo papel no se queda prendido)
+  await b.q(`update productos_sede set disponible = true where producto_id = $1 and sede_id = $2`, [haw, S]);
+  await assert.rejects(b.rpc('enviar_pedido_mesa', { p_op: op(), p_sede: S, p_mesa: 6, p_lineas: JSON.stringify([{ producto_id: haw, cantidad: 1 }]) }), /alcanza/);
+  // Mostrador sin medio de pago: no deja; hora vieja (más de 7 días): no deja
+  await assert.rejects(b.rpc('registrar_comanda_papel', { p_op: op(), p_sede: S, p_tipo: 'mostrador', p_mesa: null, p_lineas: lineas, p_talonario: '202', p_hora: hora, p_medio: null }), /escoge cómo pagó/);
+  await assert.rejects(b.rpc('registrar_comanda_papel', { p_op: op(), p_sede: S, p_tipo: 'mesa', p_mesa: 7, p_lineas: lineas, p_talonario: '203',
+    p_hora: new Date(Date.now() - 9 * 86400000).toISOString(), p_medio: null }), /7 días/);
+});
