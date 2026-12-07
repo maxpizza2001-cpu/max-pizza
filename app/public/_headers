@@ -1,0 +1,16 @@
+# Cloudflare Pages: cuánto guarda el celular cada archivo (equivale a los "headers" de vercel.json)
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/max/*
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+/*.png
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+/logo.webp
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+# El service worker siempre se revisa (para que las actualizaciones lleguen)
+/sw.js
+  Cache-Control: no-cache

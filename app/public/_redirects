@@ -1,0 +1,3 @@
+# Cloudflare Pages: direcciones de la app (equivale a los "rewrites" de vercel.json)
+# /pedir sirve la tienda de clientes (pedir.html); lo demás lo resuelve la app del equipo (index.html, automático).
+/pedir/*  /pedir  200
