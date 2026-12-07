@@ -554,3 +554,21 @@ main.contenido:not(.pila) { display: block; }
 .dividir-item.pagada { opacity: .55; cursor: default; background: #F3EEE3; }
 .dividir-item.pagada b { color: var(--verde); }
 .dividir-item small { color: var(--gris); font-weight: 500; }
+
+/* Armado · tortas disponibles en Producción */
+.tortas-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.torta-card { display: grid; gap: 4px; border-radius: var(--radio); padding: 14px; border: 2px solid; background: var(--blanco); box-shadow: var(--sombra); }
+.torta-card b { font-size: 15px; }
+.torta-card.verde { border-color: var(--verde); background: #F1FAF4; }
+.torta-card.amarillo { border-color: var(--mostaza); background: #FDF5E2; }
+.torta-card.rojo { border-color: var(--rojo); background: #FDF0EE; }
+.torta-estado { font-size: 12px; font-weight: 800; white-space: nowrap; }
+.torta-card.verde .torta-estado { color: var(--verde); }
+.torta-card.amarillo .torta-estado { color: #8A5D00; }
+.torta-card.rojo .torta-estado { color: var(--rojo); }
+.torta-num { font: 900 52px/1 'Montserrat', sans-serif; letter-spacing: -.02em; }
+.torta-sub { font-size: 12.5px; color: var(--gris); font-weight: 600; }
+.torta-mias { font-size: 13.5px; margin-top: 4px; padding-top: 6px; border-top: 1px dashed var(--borde); }
+.contador-grande button { width: 56px; height: 56px; font-size: 28px; }
+.contador-grande input { width: 90px; height: 56px; font: 800 30px 'Montserrat', sans-serif; text-align: center; }
+@media (max-width: 380px) { .torta-num { font-size: 42px; } }

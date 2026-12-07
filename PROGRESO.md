@@ -540,3 +540,9 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - APK: `@capacitor/push-notifications`, canal "avisos" con sonido/vibración; el celular se guarda como `fcm:<token>` (`lib/avisosApk.ts`). Tocar el aviso abre lo exacto.
 - Función `avisar`: manda por Firebase a los `fcm:` (secreto **FIREBASE_SERVICE_ACCOUNT** = JSON de la cuenta de servicio) y por Web Push a los de Chrome.
 - Migración 029: `push_guardar` acepta `fcm:`. Pasos: aplicar 029 → desplegar `avisar` → el dueño guarda el secreto → push → instalar la APK nueva.
+
+## 2026-12-06 · Armado coge las tortas de Producción de tortas (migración 030)
+- Armado ve arriba dos tarjetas grandes: tortas grandes y pequeñas disponibles en Producción de tortas, con color (verde normal · amarillo en el mínimo de Stock bajo · rojo agotadas) y "Tú tienes" (las que ya cogió).
+- Botón "⬇ Coger tortas de Producción": tipo + cantidad (− / +) → usa `trasladar` Tortas → Armado (queda el movimiento con quién y cuándo).
+- `registrar_armado` ahora gasta las tortas de Armado (antes de Tortas): cada torta se descuenta una sola vez.
+- **Al publicar, Armado arranca con 0 tortas propias: debe coger tortas antes de registrar ruedas.** Aplicar 030 y hacer push seguidos.

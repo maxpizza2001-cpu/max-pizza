@@ -18,6 +18,12 @@ async function preparar() {
   return { b, S, u };
 }
 
+// Armado coge tortas de Producción de tortas (traslado Tortas → Armado)
+async function cogerTortas(b, S, codigo, cantidad) {
+  return b.rpc('trasladar', { p_op: op(), p_sede: S, p_origen: 'tortas', p_destino: 'armado',
+    p_items: JSON.stringify([{ insumo_id: await b.insumo(codigo), cantidad }]) });
+}
+
 // Deja solo las plantillas de ejemplo del montaje (sin las tareas operativas reales) para probar el mecanismo
 async function soloPlantillasDeEjemplo(b) {
   await b.q(`delete from tareas where repeticion is not null`);
@@ -206,12 +212,16 @@ test('6 · 2 de 4 listas · 50 % y llega una automática → 2 de 5 · 40 %', as
 test('7 · Armado registra media rueda y dos personales: saldos distintos y bases reales', async () => {
   const { b, S, u } = await preparar();
   await b.como(u.armado);
+  await cogerTortas(b, S, 'torta_grande', 1);
+  await cogerTortas(b, S, 'torta_pequena', 2);
   await b.rpc('registrar_armado', { p_op: op(), p_sede: S, p_tipo: 'rueda', p_resultado: await b.insumo('porc_hawaiana'), p_cantidad: 4, p_tortas: 0.5 });
   await b.rpc('registrar_armado', { p_op: op(), p_sede: S, p_tipo: 'personales', p_resultado: await b.insumo('pers_hawaiana'), p_cantidad: 2, p_tortas: 2 });
   assert.equal((await b.saldo(S, 'armado', 'porc_hawaiana')).fisico, 20);
   assert.equal((await b.saldo(S, 'armado', 'pers_hawaiana')).fisico, 6);
-  assert.equal((await b.saldo(S, 'tortas', 'torta_grande')).fisico, 19.5);
+  assert.equal((await b.saldo(S, 'tortas', 'torta_grande')).fisico, 19);
   assert.equal((await b.saldo(S, 'tortas', 'torta_pequena')).fisico, 13);
+  assert.equal((await b.saldo(S, 'armado', 'torta_grande')).fisico, 0.5, 'la media torta que sobró queda en Armado');
+  assert.equal((await b.saldo(S, 'armado', 'torta_pequena')).fisico, 0);
   assert.equal((await b.saldo(S, 'armado', 'salsa_ajo')).fisico, 2000 - 4 * 10 - 2 * 30);
 });
 
@@ -223,10 +233,12 @@ test('7b · Tortas grandes: 20 hechas, Armado usa 15, alerta desde 8 y actualiza
   await b.rpc('registrar_tortas', { p_op: op(), p_sede: S, p_monjes_recibidos: 10, p_monjes_usados: 10, p_grandes: 20, p_pequenas: 0 });
   await b.como(u.armado);
   const haw = await b.insumo('porc_hawaiana');
+  await cogerTortas(b, S, 'torta_grande', 12);
   for (let i = 0; i < 12; i++) await b.rpc('registrar_armado', { p_op: op(), p_sede: S, p_tipo: 'rueda', p_resultado: haw, p_cantidad: 8, p_tortas: 1 });
   let t = await b.tareasAbiertas(S, 'tortas', 'Reponer tortas grandes');
   assert.equal(t.length, 1);
   assert.match(t[0].detalle, /Quedan 8 /);
+  await cogerTortas(b, S, 'torta_grande', 3);
   for (let i = 0; i < 3; i++) await b.rpc('registrar_armado', { p_op: op(), p_sede: S, p_tipo: 'rueda', p_resultado: haw, p_cantidad: 8, p_tortas: 1 });
   t = await b.tareasAbiertas(S, 'tortas', 'Reponer tortas grandes');
   assert.equal(t.length, 1);
@@ -357,6 +369,7 @@ test('Extra · Reposición: el área repone y su tarea queda lista; si se marca 
   let [t] = await b.tareasAbiertas(S, 'armado', 'Armar Hawaiana');
   await b.como(u.armado);
   await b.rpc('tarea_empezar', { p_tarea: t.id });
+  await cogerTortas(b, S, 'torta_grande', 1);
   await b.rpc('registrar_armado', { p_op: op(), p_sede: S, p_tipo: 'rueda', p_resultado: haw, p_cantidad: 8, p_tortas: 1 });
   assert.equal((await b.uno(`select estado, terminada_por from tareas where id = $1`, [t.id])).estado, 'lista');
   // Marcar lista a mano con stock bajo: la necesidad sigue visible
@@ -1048,4 +1061,27 @@ test('Avisos APK: un celular con Firebase se guarda como fcm:<token> y recibe su
   assert.equal(await b.rpc('push_probar', {}), 1);
   const n = await b.uno(`select id from notificaciones where tipo = 'prueba' order by creada_en desc limit 1`);
   assert.deepEqual((await b.q(`select endpoint from push_destinos($1)`, [n.id])).map((x) => x.endpoint), ['fcm:token-de-prueba-1234567890']);
+});
+
+test('Tortas · Armado coge 10 tortas grandes: bajan en Producción, suben en Armado, queda el movimiento y no se descuentan dos veces', async () => {
+  const { b, S, u } = await preparar();
+  const antes = (await b.saldo(S, 'tortas', 'torta_grande')).fisico;
+  await b.como(u.armado);
+  // Sin tortas en Armado no puede registrar una rueda
+  await assert.rejects(b.rpc('registrar_armado', { p_op: op(), p_sede: S, p_tipo: 'rueda', p_resultado: await b.insumo('porc_hawaiana'), p_cantidad: 8, p_tortas: 1 }), /alcanza/);
+  // No puede coger más de las que hay
+  await assert.rejects(cogerTortas(b, S, 'torta_grande', antes + 1), /alcanza/);
+  await cogerTortas(b, S, 'torta_grande', 10);
+  assert.equal((await b.saldo(S, 'tortas', 'torta_grande')).fisico, antes - 10);
+  assert.equal((await b.saldo(S, 'armado', 'torta_grande')).fisico, 10);
+  const mov = await b.uno(`select count(*)::int n from movimientos_stock m join ubicaciones_stock u on u.id = m.ubicacion_id
+    join insumos i on i.id = m.insumo_id where u.sede_id = $1 and u.codigo = 'tortas' and i.codigo = 'torta_grande' and m.tipo = 'traslado_salida'`, [S]);
+  assert.equal(mov.n, 1);
+  // La rueda gasta de Armado; Producción no se toca otra vez
+  await b.rpc('registrar_armado', { p_op: op(), p_sede: S, p_tipo: 'rueda', p_resultado: await b.insumo('porc_hawaiana'), p_cantidad: 8, p_tortas: 1 });
+  assert.equal((await b.saldo(S, 'armado', 'torta_grande')).fisico, 9);
+  assert.equal((await b.saldo(S, 'tortas', 'torta_grande')).fisico, antes - 10);
+  // Otra área no puede coger tortas para Armado
+  await b.como(u.mesero);
+  await assert.rejects(cogerTortas(b, S, 'torta_grande', 1));
 });
