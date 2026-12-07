@@ -1148,3 +1148,41 @@ test('Papel · se registra aunque el sistema dijera que no alcanzaba o estaba ag
   await assert.rejects(b.rpc('registrar_comanda_papel', { p_op: op(), p_sede: S, p_tipo: 'mesa', p_mesa: 7, p_lineas: lineas, p_talonario: '203',
     p_hora: new Date(Date.now() - 9 * 86400000).toISOString(), p_medio: null }), /7 días/);
 });
+
+test('Rendimiento del catálogo: ventas reales por producto y canal; canceladas no cuentan; costo solo con precios registrados', async () => {
+  const { b, S, u } = await preparar();
+  const R = b.sedes['El Refugio'];
+  const haw = await b.producto('Porción Hawaiana');
+  const gas = await b.producto('Gaseosa');
+  await b.como(u.mesero);
+  const e = await b.rpc('enviar_pedido_mesa', { p_op: op(), p_sede: S, p_mesa: 1, p_lineas: JSON.stringify([{ producto_id: haw, cantidad: 3 }, { producto_id: gas, cantidad: 1 }]) });
+  await b.como(u.caja);
+  await b.rpc('cobrar_mostrador', { p_op: op(), p_sede: S, p_tipo: 'llevar', p_lineas: JSON.stringify([{ producto_id: haw, cantidad: 1 }]), p_medio: 'efectivo' });
+  // Una cancelada no cuenta
+  const lg = await b.uno(`select id from lineas_pedido where pedido_id = $1 and producto_id = $2`, [e.pedido_id, gas]);
+  await b.rpc('cancelar_linea', { p_linea: lg.id, p_motivo: 'Prueba' });
+
+  await b.como(u.admin);
+  const desde = new Date(Date.now() - 86400000).toISOString(), hasta = new Date(Date.now() + 86400000).toISOString();
+  const v = await b.q(`select canal, producto, sum(unidades)::float u, sum(ingresos)::float i from rendimiento_catalogo(null, $1, $2, 'dia') group by 1, 2 order by 1`, [desde, hasta]);
+  assert.deepEqual(v, [
+    { canal: 'llevar', producto: 'Porción Hawaiana', u: 1, i: 7000 },
+    { canal: 'mesa', producto: 'Porción Hawaiana', u: 3, i: 21000 },
+  ]);
+  // Un admin de otra sede no ve estas ventas
+  await b.como(await b.usuario('AdminR', [[R, 'admin']]));
+  assert.equal((await b.q(`select * from rendimiento_catalogo(null, $1, $2, 'dia')`, [desde, hasta])).length, 0);
+
+  // Costo: sin precios de proveedor dice qué falta; con precio de todo, calcula
+  await b.como(u.admin);
+  const c1 = await b.uno(`select costo, faltan from costo_productos($1) where producto_id = $2`, [[S], haw]);
+  assert.ok(c1.faltan.length > 0, 'dice qué ingredientes no tienen precio');
+  const det = await b.q(`select d.insumo_id from recetas r join receta_detalles d on d.receta_id = r.id where r.producto_id = $1 and r.vigente`, [haw]);
+  const prov = (await b.uno(`insert into proveedores (nombre) values ('Prov prueba') returning id`)).id;
+  for (const d of det) await b.q(`insert into proveedor_insumos (proveedor_id, insumo_id, precio, contenido) values ($1, $2, 1000, 1)
+    on conflict (proveedor_id, insumo_id) do update set precio = 1000`, [prov, d.insumo_id]);
+  const c2 = await b.uno(`select costo::float, faltan from costo_productos($1) where producto_id = $2`, [[S], haw]);
+  assert.deepEqual(c2.faltan, []);
+  const cant = (await b.uno(`select sum(d.cantidad)::float s from recetas r join receta_detalles d on d.receta_id = r.id where r.producto_id = $1 and r.vigente`, [haw])).s;
+  assert.equal(c2.costo, cant * 1000);
+});

@@ -579,3 +579,7 @@ main.contenido:not(.pila) { display: block; }
 /* Caja · comandas de papel */
 .papel-datos { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 10px; }
 @media (max-width: 560px) { .papel-datos { grid-template-columns: 1fr 1fr; } .papel-datos > :first-child { grid-column: 1 / -1; } }
+
+/* Análisis · conclusiones */
+.conclusiones { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14.5px; }
+.cifras small { font-size: 12px; font-weight: 700; }

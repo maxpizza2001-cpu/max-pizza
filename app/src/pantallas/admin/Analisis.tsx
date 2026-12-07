@@ -3,6 +3,7 @@ import { rpc } from '../../lib/supabase';
 import { factor, unidadEscrita } from '../../componentes/Inventario';
 import { BarrasH, BarrasSedes, COLORES, Dona, Lineas } from '../../componentes/Graficas';
 import { Titulo, UBICACIONES, useConsulta, type Sede, type SedeSel } from './comun';
+import { Rendimiento } from './Rendimiento';
 
 const CATEGORIAS: Record<string, string> = {
   ingredientes: 'Ingredientes', produccion: 'Producción interna', porciones: 'Porciones y personales', aseo: 'Aseo',
@@ -43,7 +44,22 @@ function etiquetasDe(p: Periodo, atras: number) {
   return out;
 }
 
+/** Análisis del Administrador: rendimiento del catálogo (ventas) y consumo de insumos */
 export function Analisis({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
+  const [vista, setVista] = useState<'ventas' | 'consumo'>('ventas');
+  return (
+    <div className="pila">
+      <Titulo sub="Ventas reales por producto, canal y sede; y el consumo de insumos.">Análisis</Titulo>
+      <div className="pestanas" role="tablist">
+        <button role="tab" aria-selected={vista === 'ventas'} className={vista === 'ventas' ? 'activa' : ''} onClick={() => setVista('ventas')}>📈 Rendimiento del catálogo</button>
+        <button role="tab" aria-selected={vista === 'consumo'} className={vista === 'consumo' ? 'activa' : ''} onClick={() => setVista('consumo')}>📦 Consumo de insumos</button>
+      </div>
+      {vista === 'ventas' ? <Rendimiento sede={sede} sedes={sedes} onVerConsumo={() => setVista('consumo')} /> : <AnalisisConsumo sede={sede} sedes={sedes} />}
+    </div>
+  );
+}
+
+function AnalisisConsumo({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
   const [periodo, setPeriodo] = useState<Periodo>('semana');
   const [atras, setAtras] = useState(0);
   const [cat, setCat] = useState('');
@@ -114,7 +130,6 @@ export function Analisis({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
 
   return (
     <div className="pila">
-      <Titulo sub="Ventas, consumo y producción por período, sede, área y producto.">Análisis de consumo</Titulo>
 
       {/* Filtros en una sola franja */}
       <div className="tarjeta pila" style={{ gap: 10 }}>

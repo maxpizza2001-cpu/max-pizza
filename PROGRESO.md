@@ -554,3 +554,9 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - `registrar_comanda_papel`, `comandas_papel`; "modo papel" solo dentro de esa operación (`exigir_disponible`, `crear_envio`, `notificar`, `trg_comanda_armado`).
 - `docs/PLAN-CONTINGENCIA.md` para imprimir (niveles 1, 2, 3 y cómo pasar las comandas).
 - Aplicar 031 antes del push. Falta revisarlo en pantalla con cuentas de Mesero y Caja.
+
+## 2026-12-06 · Rendimiento del catálogo (migración 032)
+- Análisis ahora tiene dos pestañas: **📈 Rendimiento del catálogo** (nueva) y **📦 Consumo de insumos** (la de antes).
+- Ventas reales (`rendimiento_catalogo`): unidades e ingresos por período, sede, canal ("mercado" = mesa · mostrador · para llevar · tienda online), categoría y producto. No cuenta cancelados ni online anulados; comandas de papel sí.
+- Filtros: día, semana, mes, año, rango; canal, categoría, producto; sede (menú). Cifras, "Lo que dicen los números" (más vende ≠ más ingresa, bajan/suben, categoría líder, baja rotación, diferencias entre sedes), evolución, más/menos vendidos, ingresos y participación, por categoría y canal, comparación de sedes, tabla con ganancia.
+- Ganancia (`costo_productos`): receta × precio más bajo de proveedores; si falta un precio dice cuál, no inventa. Menos de 10 unidades: "pocos registros para concluir".
