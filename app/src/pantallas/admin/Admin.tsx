@@ -17,13 +17,14 @@ import { CajaAdmin } from './CajaAdmin';
 import { Domicilios } from './Domicilios';
 import { TiendaAdmin } from './TiendaAdmin';
 import { Actividad } from './Actividad';
+import { Cedes } from './Cedes';
 
-type Seccion = 'inicio' | 'equipo' | 'tareas' | 'stock' | 'compras' | 'caja' | 'sedes' | 'reglas' | 'catalogo' | 'proveedores' | 'analisis' | 'domicilios' | 'tienda' | 'actividad';
+type Seccion = 'inicio' | 'equipo' | 'tareas' | 'stock' | 'compras' | 'caja' | 'sedes' | 'reglas' | 'catalogo' | 'proveedores' | 'analisis' | 'domicilios' | 'tienda' | 'actividad' | 'cedes';
 
 const GRUPOS: { titulo: string; items: [Seccion, string, string][] }[] = [
   { titulo: 'Hoy', items: [['inicio', '🏠', 'Inicio'], ['actividad', '📰', 'Actividad']] },
   { titulo: 'Operación', items: [['caja', '💵', 'Caja'], ['domicilios', '🛵', 'Domicilios'], ['tareas', '☑', 'Tareas']] },
-  { titulo: 'Inventario', items: [['stock', '📦', 'Inventario'], ['reglas', '⚠', 'Stock bajo'], ['compras', '🛒', 'Compras'], ['proveedores', '🚚', 'Proveedores']] },
+  { titulo: 'Inventario', items: [['stock', '📦', 'Inventario'], ['cedes', '🏭', 'CeDe'], ['reglas', '⚠', 'Stock bajo'], ['compras', '🛒', 'Compras'], ['proveedores', '🚚', 'Proveedores']] },
   { titulo: 'Ventas', items: [['catalogo', '🍕', 'Catálogo'], ['tienda', '🌐', 'Tienda online'], ['analisis', '📊', 'Análisis']] },
   { titulo: 'Configuración', items: [['equipo', '👥', 'Equipo'], ['sedes', '🏪', 'Sedes']] },
 ];
@@ -90,6 +91,7 @@ export function Admin({ perfil }: { perfil: string }) {
       {seccion === 'equipo' && <Equipo {...props} permisos={permisos} />}
       {seccion === 'tareas' && <Checklists {...props} />}
       {seccion === 'stock' && <InventarioAdmin {...props} />}
+      {seccion === 'cedes' && <Cedes {...props} permisos={permisos} />}
       {seccion === 'compras' && <Compras {...props} />}
       {seccion === 'caja' && <CajaAdmin {...props} />}
       {seccion === 'domicilios' && <Domicilios {...props} />}
