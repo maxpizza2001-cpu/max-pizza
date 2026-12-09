@@ -561,3 +561,10 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Filtros: día, semana, mes, año, rango; canal, categoría, producto; sede (menú). Cifras, "Lo que dicen los números" (más vende ≠ más ingresa, bajan/suben, categoría líder, baja rotación, diferencias entre sedes), evolución, más/menos vendidos, ingresos y participación, por categoría y canal, comparación de sedes, tabla con ganancia.
 - Ganancia (`costo_productos`): receta × precio más bajo de proveedores; si falta un precio dice cuál, no inventa. Menos de 10 unidades: "pocos registros para concluir".
 - ✅ 032 aplicada en Supabase y revisada en pantalla (datos reales del año). Publicado con push.
+
+## 2026-12-08 · CeDe (centro de distribución) · migración 033 ✅ aplicada
+- **CeDe Principal**: la Sede Principal produce y abastece a El Refugio. El CEO crea/edita CeDe y vincula o desvincula sedes (desvincular no borra historia).
+- **Enviar a sede**: resta del CeDe y suma en la sede en una sola operación (`cede_enviar`, idempotente). Error → **Devolución** registrada (`cede_devolver`, solo una por envío). Nada se borra.
+- **Permisos en la base**: admin de sede solo consulta el CeDe de su sede y los consumos de sus sedes; mover/ajustar solo el admin de la sede productora o el CEO; `cedes` y `envios_cede` no se escriben directo.
+- Pantalla **Administración → Inventario → CeDe**: Inventario (niveles bajos, ajustar), Producción, Envíos, Consumos, Movimientos, Historial. Revisada en pantalla con datos reales.
+- Pruebas: 43/43 (nueva prueba CeDe cubre los 8 puntos). Producción operativa sin cambios.
