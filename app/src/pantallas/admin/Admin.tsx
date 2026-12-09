@@ -24,7 +24,7 @@ type Seccion = 'inicio' | 'equipo' | 'tareas' | 'stock' | 'compras' | 'caja' | '
 const GRUPOS: { titulo: string; items: [Seccion, string, string][] }[] = [
   { titulo: 'Hoy', items: [['inicio', '🏠', 'Inicio'], ['actividad', '📰', 'Actividad']] },
   { titulo: 'Operación', items: [['caja', '💵', 'Caja'], ['domicilios', '🛵', 'Domicilios'], ['tareas', '☑', 'Tareas']] },
-  { titulo: 'Inventario', items: [['stock', '📦', 'Inventario'], ['cedes', '🏭', 'CeDe'], ['reglas', '⚠', 'Stock bajo'], ['compras', '🛒', 'Compras'], ['proveedores', '🚚', 'Proveedores']] },
+  { titulo: 'Inventario', items: [['stock', '📦', 'Inventario'], ['cedes', '🏭', 'Sede Central'], ['reglas', '⚠', 'Stock bajo'], ['compras', '🛒', 'Compras'], ['proveedores', '🚚', 'Proveedores']] },
   { titulo: 'Ventas', items: [['catalogo', '🍕', 'Catálogo'], ['tienda', '🌐', 'Tienda online'], ['analisis', '📊', 'Análisis']] },
   { titulo: 'Configuración', items: [['equipo', '👥', 'Equipo'], ['sedes', '🏪', 'Sedes']] },
 ];

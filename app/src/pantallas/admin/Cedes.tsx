@@ -1,5 +1,5 @@
-// CeDe (centro de distribución): la sede que produce y abastece a otras sedes.
-// El CEO ve y administra todos; el administrador de una sede ve solo el CeDe de su sede (y mueve solo si es la productora).
+// Sede Central (centro de distribución): la sede que produce y abastece a otras sedes.
+// El CEO ve y administra todos; el administrador de una sede ve solo la Sede Central de su sede (y mueve solo si es la productora).
 import { useState } from 'react';
 import { nuevaOperacion, rpc } from '../../lib/supabase';
 import { cant, hora } from '../../lib/formato';
@@ -16,7 +16,7 @@ const VISTAS: [Vista, string][] = [['inventario', '📦 Inventario'], ['producci
   ['consumos', '🍽 Consumos'], ['movimientos', '↕ Movimientos'], ['historial', '🕓 Historial']];
 const TIPO_MOV: Record<string, string> = { produccion: 'Producción', consumo: 'Consumo', traslado_salida: 'Salida', traslado_entrada: 'Entrada',
   venta: 'Venta', merma: 'Merma', ajuste: 'Ajuste', recepcion: 'Compra recibida', armado: 'Usado en armado' };
-const ACCION: Record<string, string> = { cede_crear: 'CeDe creado', cede_editar: 'CeDe editado', cede_vincular: 'Sede vinculada',
+const ACCION: Record<string, string> = { cede_crear: 'Sede Central creada', cede_editar: 'Sede Central editada', cede_vincular: 'Sede vinculada',
   cede_desvincular: 'Sede desvinculada', cede_envio: 'Envío a sede', cede_devolucion: 'Devolución', ajuste_stock: 'Ajuste de inventario' };
 const RANGOS: [string, number][] = [['Hoy', 0], ['7 días', 7], ['30 días', 30], ['90 días', 90]];
 const desdeDias = (d: number) => { const f = new Date(); f.setHours(0, 0, 0, 0); f.setDate(f.getDate() - d); return f.toISOString(); };
@@ -28,7 +28,7 @@ export function Cedes({ sede, sedes, permisos }: { sede: SedeSel; sedes: Sede[];
   const [vista, setVista] = useState<Vista>('inventario');
   const [editar, setEditar] = useState<Cede | 'nuevo' | null>(null);
   const [enviar, setEnviar] = useState(false);
-  // Si arriba se escogió una sede, se abre el CeDe de esa sede
+  // Si arriba se escogió una sede, se abre la Sede Central de esa sede
   const lista = cedes ?? [];
   const porSede = sede !== 'todas' ? lista.find((c) => c.sedes.some((s) => s.id === sede)) : undefined;
   const c = lista.find((x) => x.id === elegido) ?? porSede ?? lista[0];
@@ -36,11 +36,11 @@ export function Cedes({ sede, sedes, permisos }: { sede: SedeSel; sedes: Sede[];
   return (
     <div className="pila">
       <Titulo sub={permisos.esCeo ? 'Las sedes que producen y a quién le mandan. Tú los creas, editas y vinculas.' : 'El centro que produce para tu sede: lo que tiene, lo que produce y lo que manda.'}
-        accion={permisos.esCeo && <button className="btn btn-principal" onClick={() => setEditar('nuevo')}>+ Nuevo CeDe</button>}>
-        CeDe
+        accion={permisos.esCeo && <button className="btn btn-principal" onClick={() => setEditar('nuevo')}>+ Nueva Sede Central</button>}>
+        Sede Central
       </Titulo>
       {error && <div className="error">{error}</div>}
-      {cedes && !lista.length && <div className="tarjeta texto-sec">Tu sede todavía no está vinculada a ningún CeDe.</div>}
+      {cedes && !lista.length && <div className="tarjeta texto-sec">Tu sede todavía no está vinculada a ninguna Sede Central.</div>}
       {lista.length > 1 && (
         <div className="pestanas" role="tablist">
           {lista.map((x) => <button key={x.id} role="tab" aria-selected={x.id === c?.id} className={x.id === c?.id ? 'activa' : ''} onClick={() => setElegido(x.id)}>{x.nombre}</button>)}
@@ -59,10 +59,10 @@ export function Cedes({ sede, sedes, permisos }: { sede: SedeSel; sedes: Sede[];
               </div>
               <div className="fila" style={{ gap: 8, flexWrap: 'wrap' }}>
                 {c.puede_mover && c.activo && c.sedes.length > 1 && <button className="btn btn-principal" onClick={() => setEnviar(true)}>🚚 Enviar a sede</button>}
-                {permisos.esCeo && <button className="btn btn-suave" onClick={() => setEditar(c)}>Editar CeDe</button>}
+                {permisos.esCeo && <button className="btn btn-suave" onClick={() => setEditar(c)}>Editar Sede Central</button>}
               </div>
             </div>
-            {!c.puede_mover && <div className="texto-sec" style={{ marginTop: 8, fontSize: 13 }}>👀 Puedes consultar este CeDe. Los envíos y ajustes los hace el administrador de {c.sede}.</div>}
+            {!c.puede_mover && <div className="texto-sec" style={{ marginTop: 8, fontSize: 13 }}>👀 Puedes consultar esta Sede Central. Los envíos y ajustes los hace el administrador de {c.sede}.</div>}
           </div>
           <div className="pestanas" role="tablist">
             {VISTAS.map(([k, t]) => <button key={k} role="tab" aria-selected={vista === k} className={vista === k ? 'activa' : ''} onClick={() => setVista(k)}>{t}</button>)}
@@ -174,7 +174,7 @@ function Devolver({ e, onCerrar }: { e: any; onCerrar: () => void }) {
   return (
     <Ventana titulo={`Devolver envío de ${e.sede}`} onCerrar={onCerrar}>
       <div className="pila">
-        <div className="texto-sec">Se resta en {e.sede} y vuelve al CeDe todo lo del envío. El envío no se borra: queda la devolución registrada.</div>
+        <div className="texto-sec">Se resta en {e.sede} y vuelve a la Sede Central todo lo del envío. El envío no se borra: queda la devolución registrada.</div>
         <div className="campo"><label>Motivo (obligatorio)</label><input autoFocus placeholder="Ej: Se envió de más" value={motivo} onChange={(x) => setMotivo(x.target.value)} /></div>
         {aviso.vista}
         <button className="btn btn-principal btn-ancho" disabled={motivo.trim().length < 3} onClick={ok}>Confirmar devolución</button>
@@ -190,11 +190,11 @@ function Consumos({ c }: { c: Cede }) {
   return (
     <div className="pila">
       <Rango valor={dias} onCambio={setDias} />
-      <div className="texto-sec" style={{ fontSize: 13 }}>Lo que cada sede recibió del CeDe y lo que gastó (ventas, armado, consumo y merma).</div>
+      <div className="texto-sec" style={{ fontSize: 13 }}>Lo que cada sede recibió de la Sede Central y lo que gastó (ventas, armado, consumo y merma).</div>
       {!sedesC.length && <div className="tarjeta texto-sec">Sin consumos en este período.</div>}
       {sedesC.map((s) => (
         <div key={s} className="tarjeta"><h3 style={{ marginTop: 0 }}>🏪 {s}</h3>
-          <table className="tabla"><thead><tr><th>Insumo</th><th>Recibido del CeDe</th><th>Gastado</th></tr></thead>
+          <table className="tabla"><thead><tr><th>Insumo</th><th>Recibido de la Sede Central</th><th>Gastado</th></tr></thead>
             <tbody>{datos!.filter((x) => x.sede === s).map((x) => <tr key={x.insumo}><td>{x.insumo}</td><td>{x.recibido ? cant(n(x.recibido), x.unidad) : '—'}</td><td>{x.gastado ? cant(n(x.gastado), x.unidad) : '—'}</td></tr>)}</tbody></table>
         </div>
       ))}
@@ -263,12 +263,12 @@ function Enviar({ c, onCerrar }: { c: Cede; onCerrar: () => void }) {
           <div className="fila" style={{ gap: 10, flexWrap: 'wrap' }}>
             <div className="campo" style={{ flex: 1 }}><label>Para</label>
               <select value={sedeD} onChange={(e) => setSedeD(e.target.value)}>{destinos.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select></div>
-            <div className="campo" style={{ flex: 1 }}><label>Sale de (CeDe)</label>
+            <div className="campo" style={{ flex: 1 }}><label>Sale de (Sede Central)</label>
               <select value={origen} onChange={(e) => { setOrigen(e.target.value); setDestino(e.target.value); setCants({}); }}>{Object.entries(UBICACIONES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>
             <div className="campo" style={{ flex: 1 }}><label>Llega a</label>
               <select value={destino} onChange={(e) => setDestino(e.target.value)}>{Object.entries(UBICACIONES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>
           </div>
-          {!disponibles.length && <div className="texto-sec">No hay nada disponible en {UBICACIONES[origen]} del CeDe.</div>}
+          {!disponibles.length && <div className="texto-sec">No hay nada disponible en {UBICACIONES[origen]} de la Sede Central.</div>}
           {disponibles.map((x) => (
             <div key={x.insumo_id} className="fila entre" style={{ gap: 10 }}>
               <div style={{ flex: 1 }}><b>{x.insumo}</b><div className="texto-sec">Hay {cant(n(x.disponible), x.unidad)}</div></div>
@@ -284,7 +284,7 @@ function Enviar({ c, onCerrar }: { c: Cede; onCerrar: () => void }) {
         <div className="pila">
           <div>Vas a mandar a <b>{nombreSede}</b> ({UBICACIONES[origen]} → {UBICACIONES[destino]}):</div>
           {items.map((i) => <div key={i.x.insumo_id} className="fila entre"><span>{i.x.insumo}</span><b>{cant(i.v * factor(i.x.unidad), i.x.unidad)}</b></div>)}
-          <div className="texto-sec" style={{ fontSize: 13 }}>Se resta del CeDe y se suma en {nombreSede}. Queda registrado quién y a qué hora.</div>
+          <div className="texto-sec" style={{ fontSize: 13 }}>Se resta de la Sede Central y se suma en {nombreSede}. Queda registrado quién y a qué hora.</div>
           {aviso.vista}
           <div className="fila" style={{ gap: 8 }}>
             <button className="btn btn-suave" onClick={() => setRevisar(false)}>Corregir</button>
@@ -318,9 +318,9 @@ function EditarCede({ c, cedes, sedes, onCerrar }: { c: Cede | null; cedes: Cede
     } catch (e) { aviso.error(e); }
   };
   return (
-    <Ventana titulo={c ? 'Editar CeDe' : 'Nuevo CeDe'} onCerrar={onCerrar}>
+    <Ventana titulo={c ? 'Editar Sede Central' : 'Nueva Sede Central'} onCerrar={onCerrar}>
       <div className="pila">
-        <div className="campo"><label>Nombre</label><input autoFocus value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej: CeDe Principal" /></div>
+        <div className="campo"><label>Nombre</label><input autoFocus value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej: Sede Central" /></div>
         <div className="campo"><label>Sede que produce</label>
           <select value={sedeP} onChange={(e) => setSedeP(e.target.value)}><option value="">Elige…</option>
             {sedes.filter((s) => s.activa && !ocupadas.has(s.id)).map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select></div>
@@ -339,7 +339,7 @@ function EditarCede({ c, cedes, sedes, onCerrar }: { c: Cede | null; cedes: Cede
         {c && <label className="fila" style={{ gap: 8, fontWeight: 600 }}><input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} /> Activo</label>}
         <div className="texto-sec" style={{ fontSize: 13 }}>Desvincular una sede no borra nada: sus envíos y movimientos quedan en el historial.</div>
         {aviso.vista}
-        <button className="btn btn-principal btn-ancho" disabled={nombre.trim().length < 2 || !sedeP} onClick={ok}>{c ? 'Guardar cambios' : 'Crear CeDe'}</button>
+        <button className="btn btn-principal btn-ancho" disabled={nombre.trim().length < 2 || !sedeP} onClick={ok}>{c ? 'Guardar cambios' : 'Crear Sede Central'}</button>
       </div>
     </Ventana>
   );

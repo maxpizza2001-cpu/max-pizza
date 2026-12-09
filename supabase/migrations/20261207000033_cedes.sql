@@ -68,25 +68,25 @@ create or replace function cede_guardar(p_id uuid, p_nombre text, p_sede uuid, p
 returns uuid language plpgsql security definer set search_path = public as $$
 declare v cedes; v_id uuid;
 begin
-  perform exigir(es_ceo(), 'Solo el CEO puede crear o editar CeDe');
-  perform exigir(length(trim(coalesce(p_nombre, ''))) >= 2, 'Escribe el nombre del CeDe');
+  perform exigir(es_ceo(), 'Solo el CEO puede crear o editar Sede Central');
+  perform exigir(length(trim(coalesce(p_nombre, ''))) >= 2, 'Escribe el nombre de la Sede Central');
   perform exigir(exists (select 1 from sedes where id = p_sede and activa), 'Escoge la sede que produce');
   perform exigir(not exists (select 1 from cedes where sede_id = p_sede and id is distinct from p_id),
-    'Esa sede ya es la productora de otro CeDe');
+    'Esa sede ya es la productora de otra Sede Central');
   if p_id is null then
     insert into cedes (nombre, sede_id, notas, activo, creado_por)
     values (trim(p_nombre), p_sede, nullif(trim(p_notas), ''), p_activo, auth.uid()) returning id into v_id;
     perform auditar(p_sede, 'cede_crear', 'cedes', v_id::text, null, jsonb_build_object('nombre', trim(p_nombre)));
   else
     select * into v from cedes where id = p_id for update;
-    perform exigir(v.id is not null, 'Ese CeDe no existe');
+    perform exigir(v.id is not null, 'Esa Sede Central no existe');
     -- Si cambia la sede productora y ya hubo envíos, la historia queda con la sede de antes (cada envío guarda su origen)
     update cedes set nombre = trim(p_nombre), sede_id = p_sede, notas = nullif(trim(p_notas), ''), activo = p_activo where id = p_id;
     v_id := p_id;
     perform auditar(p_sede, 'cede_editar', 'cedes', v_id::text, to_jsonb(v),
       jsonb_build_object('nombre', trim(p_nombre), 'sede_id', p_sede, 'activo', p_activo, 'notas', p_notas));
   end if;
-  -- La sede productora siempre pertenece a su propio CeDe
+  -- La sede productora siempre pertenece a su propia Sede Central
   update sedes set cede_id = v_id where id = p_sede;
   return v_id;
 end $$;
@@ -99,9 +99,9 @@ begin
   perform exigir(es_ceo(), 'Solo el CEO puede vincular o desvincular sedes');
   select cede_id into v_ant from sedes where id = p_sede;
   perform exigir(found, 'Esa sede no existe');
-  perform exigir(p_cede is null or exists (select 1 from cedes where id = p_cede), 'Ese CeDe no existe');
+  perform exigir(p_cede is null or exists (select 1 from cedes where id = p_cede), 'Esa Sede Central no existe');
   perform exigir(not exists (select 1 from cedes where sede_id = p_sede and id is distinct from p_cede),
-    'Esa sede es la que produce para su CeDe: no se puede desvincular');
+    'Esa sede es la que produce para su Sede Central: no se puede desvincular');
   update sedes set cede_id = p_cede where id = p_sede;
   perform auditar(p_sede, case when p_cede is null then 'cede_desvincular' else 'cede_vincular' end, 'sedes', p_sede::text,
     jsonb_build_object('cede_id', v_ant), jsonb_build_object('cede_id', p_cede));
@@ -114,10 +114,10 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_prev jsonb; c cedes; v_o uuid; v_d uuid; it jsonb; v_ins uuid; v_cant numeric; v_lista jsonb := '[]'; v_id uuid;
 begin
   select * into c from cedes where id = p_cede;
-  perform exigir(c.id is not null and c.activo, 'Ese CeDe no existe o está inactivo');
-  perform exigir(administra_cede(p_cede), 'Solo el administrador de la sede productora o el CEO pueden enviar desde el CeDe');
+  perform exigir(c.id is not null and c.activo, 'Esa Sede Central no existe o está inactiva');
+  perform exigir(administra_cede(p_cede), 'Solo el administrador de la sede productora o el CEO pueden enviar desde la Sede Central');
   perform exigir(p_sede <> c.sede_id, 'Escoge la sede que recibe');
-  perform exigir(exists (select 1 from sedes where id = p_sede and cede_id = p_cede and activa), 'Esa sede no está vinculada a este CeDe');
+  perform exigir(exists (select 1 from sedes where id = p_sede and cede_id = p_cede and activa), 'Esa sede no está vinculada a esta Sede Central');
   v_prev := op_iniciar(p_op, 'cede_enviar');
   if v_prev is not null then return v_prev; end if;
   v_o := ubicacion_id(c.sede_id, p_origen); v_d := ubicacion_id(p_sede, p_destino);
@@ -126,7 +126,7 @@ begin
     continue when coalesce(v_cant, 0) <= 0;
     perform exigir_disponible(v_o, v_ins, v_cant);
     perform stock_mover(v_o, v_ins, -v_cant, 'traslado_salida', 'Envío a ' || (select nombre from sedes where id = p_sede), 'envio_cede', p_op::text);
-    perform stock_mover(v_d, v_ins,  v_cant, 'traslado_entrada', 'Desde CeDe ' || c.nombre, 'envio_cede', p_op::text);
+    perform stock_mover(v_d, v_ins,  v_cant, 'traslado_entrada', 'Desde Sede Central ' || c.nombre, 'envio_cede', p_op::text);
     v_lista := v_lista || jsonb_build_object('insumo_id', v_ins, 'cantidad', v_cant,
       'nombre', (select nombre from insumos where id = v_ins), 'unidad', (select unidad from insumos where id = v_ins));
   end loop;
@@ -152,7 +152,7 @@ begin
   v_o := ubicacion_id(e.sede_destino, e.ubic_destino); v_d := ubicacion_id(e.sede_origen, e.ubic_origen);
   for it in select * from jsonb_array_elements(e.items) loop
     -- Se devuelve lo enviado aunque la sede ya haya gastado algo: su saldo puede quedar en negativo y se ve para contar y ajustar
-    perform stock_mover(v_o, (it->>'insumo_id')::uuid, -(it->>'cantidad')::numeric, 'traslado_salida', 'Devolución al CeDe: ' || trim(p_motivo), 'envio_cede', p_op::text);
+    perform stock_mover(v_o, (it->>'insumo_id')::uuid, -(it->>'cantidad')::numeric, 'traslado_salida', 'Devolución a la Sede Central: ' || trim(p_motivo), 'envio_cede', p_op::text);
     perform stock_mover(v_d, (it->>'insumo_id')::uuid,  (it->>'cantidad')::numeric, 'traslado_entrada', 'Devolución de ' || (select nombre from sedes where id = e.sede_destino), 'envio_cede', p_op::text);
   end loop;
   insert into envios_cede (cede_id, sede_origen, sede_destino, ubic_origen, ubic_destino, tipo, revierte, items, motivo, operacion_id, perfil_id)
@@ -266,9 +266,12 @@ declare v_p uuid; v_c uuid;
 begin
   select id into v_p from sedes where nombre = 'Sede Principal';
   if v_p is not null and not exists (select 1 from cedes) then
-    insert into cedes (nombre, sede_id, notas) values ('CeDe Principal', v_p, 'Produce para todas las sedes') returning id into v_c;
+    insert into cedes (nombre, sede_id, notas) values ('Sede Central', v_p, 'Produce para todas las sedes') returning id into v_c;
     update sedes set cede_id = v_c where id = v_p or nombre = 'El Refugio';
   end if;
 end $m$;
+
+-- El nombre visible es "Sede Central" (antes se llamaba "CeDe Principal")
+update cedes set nombre = 'Sede Central' where nombre = 'CeDe Principal';
 
 select 'listo' resultado, (select count(*) from cedes) cedes, (select count(*) from sedes where cede_id is not null) sedes_vinculadas;
