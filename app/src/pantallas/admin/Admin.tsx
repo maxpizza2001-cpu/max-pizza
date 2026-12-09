@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useCapa } from '../../lib/atras';
 import { rpc, sb } from '../../lib/supabase';
 import { cant, hora, mesa2, plata, ROLES } from '../../lib/formato';
-import { q, useConsulta, usePermisos, useSedes, type SedeSel } from './comun';
+import { q, Titulo, useConsulta, usePermisos, useSedes, type SedeSel } from './comun';
 import { useEffect } from 'react';
 import { useAbrir } from '../../lib/abrir';
 import { Sedes } from './Sedes';
@@ -18,13 +18,14 @@ import { Domicilios } from './Domicilios';
 import { TiendaAdmin } from './TiendaAdmin';
 import { Actividad } from './Actividad';
 import { Cedes } from './Cedes';
+import { Recetario } from '../../componentes/Recetario';
 
-type Seccion = 'inicio' | 'equipo' | 'tareas' | 'stock' | 'compras' | 'caja' | 'sedes' | 'reglas' | 'catalogo' | 'proveedores' | 'analisis' | 'domicilios' | 'tienda' | 'actividad' | 'cedes';
+type Seccion = 'inicio' | 'equipo' | 'tareas' | 'stock' | 'compras' | 'caja' | 'sedes' | 'reglas' | 'catalogo' | 'proveedores' | 'analisis' | 'domicilios' | 'tienda' | 'actividad' | 'cedes' | 'recetario';
 
 const GRUPOS: { titulo: string; items: [Seccion, string, string][] }[] = [
   { titulo: 'Hoy', items: [['inicio', '🏠', 'Inicio'], ['actividad', '📰', 'Actividad']] },
   { titulo: 'Operación', items: [['caja', '💵', 'Caja'], ['domicilios', '🛵', 'Domicilios'], ['tareas', '☑', 'Tareas']] },
-  { titulo: 'Inventario', items: [['stock', '📦', 'Inventario'], ['cedes', '🏭', 'Sede Central'], ['reglas', '⚠', 'Stock bajo'], ['compras', '🛒', 'Compras'], ['proveedores', '🚚', 'Proveedores']] },
+  { titulo: 'Inventario', items: [['stock', '📦', 'Inventario'], ['cedes', '🏭', 'Sede Central'], ['recetario', '📖', 'Recetario'], ['reglas', '⚠', 'Stock bajo'], ['compras', '🛒', 'Compras'], ['proveedores', '🚚', 'Proveedores']] },
   { titulo: 'Ventas', items: [['catalogo', '🍕', 'Catálogo'], ['tienda', '🌐', 'Tienda online'], ['analisis', '📊', 'Análisis']] },
   { titulo: 'Configuración', items: [['equipo', '👥', 'Equipo'], ['sedes', '🏪', 'Sedes']] },
 ];
@@ -92,6 +93,7 @@ export function Admin({ perfil }: { perfil: string }) {
       {seccion === 'tareas' && <Checklists {...props} />}
       {seccion === 'stock' && <InventarioAdmin {...props} />}
       {seccion === 'cedes' && <Cedes {...props} permisos={permisos} />}
+      {seccion === 'recetario' && <div className="pila"><Titulo sub="Cómo se preparan las salsas y carnes de la casa. La app calcula las cantidades.">Recetario</Titulo><Recetario editar /></div>}
       {seccion === 'compras' && <Compras {...props} />}
       {seccion === 'caja' && <CajaAdmin {...props} />}
       {seccion === 'domicilios' && <Domicilios {...props} />}

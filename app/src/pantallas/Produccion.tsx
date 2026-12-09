@@ -6,6 +6,7 @@ import { Ventana } from '../componentes/Piezas';
 import { MisTareas, type Tarea } from '../componentes/MisTareas';
 import { MiTurno } from '../componentes/MiTurno';
 import { aBase, factor, FilasInsumos, TarjetaSaldo, unidadEscrita, useMovimientos, useSaldos, type Fila } from '../componentes/Inventario';
+import { Recetario } from '../componentes/Recetario';
 
 // ═════════ Producción de tortas ═════════
 export function Tortas({ sede, perfil }: { sede: string; perfil: string }) {
@@ -134,7 +135,7 @@ function RegistrarTortas({ sede }: { sede: string }) {
 
 // ═════════ Producción de insumos ═════════
 export function Insumos({ sede, perfil }: { sede: string; perfil: string }) {
-  const [pestana, setPestana] = useState<'tareas' | 'stock' | 'registrar'>('tareas');
+  const [pestana, setPestana] = useState<'tareas' | 'stock' | 'registrar' | 'recetario'>('tareas');
   const [registro, setRegistro] = useState<null | { codigo?: string; tarea?: string }>(null);
   const { saldos } = useSaldos(sede, ['produccion']);
   const retiros = useMovimientos(sede, 'produccion', ['traslado_salida']);
@@ -148,7 +149,7 @@ export function Insumos({ sede, perfil }: { sede: string; perfil: string }) {
     <main className="contenido pila" style={{ maxWidth: 640 }}>
       <h1>Producción de insumos</h1>
       <div className="pestanas" role="tablist">
-        {([['tareas', 'Mis tareas'], ['stock', 'Stock'], ['registrar', 'Registrar producción']] as const).map(([k, t]) => (
+        {([['tareas', 'Mis tareas'], ['stock', 'Stock'], ['registrar', 'Registrar producción'], ['recetario', '📖 Recetario']] as const).map(([k, t]) => (
           <button key={k} className={pestana === k ? 'activa' : ''}
             onClick={() => (k === 'registrar' ? setRegistro({}) : setPestana(k))}>{t}{k === 'stock' && bajos.length ? ` · ${bajos.length} bajos` : ''}</button>
         ))}
@@ -178,6 +179,8 @@ export function Insumos({ sede, perfil }: { sede: string; perfil: string }) {
           ))}
         </div>
       </>}
+
+      {pestana === 'recetario' && <Recetario />}
 
       {registro && <RegistrarProduccion sede={sede} codigo={registro.codigo} tarea={registro.tarea} onCerrar={() => setRegistro(null)} />}
     </main>

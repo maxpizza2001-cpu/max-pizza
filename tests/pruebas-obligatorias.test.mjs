@@ -1266,3 +1266,20 @@ test('CeDe · permisos: admin de sede ve solo su CeDe, no mueve el de otra sede;
   await cogerTortas(b, S, 'torta_grande', 5);
   assert.equal((await b.saldo(S, 'tortas', 'torta_grande')).fisico, 25);
 });
+
+test('Recetario: vienen las 11 recetas; Producción solo lee; Administración crea y edita con historial', async () => {
+  const { b, S, u } = await preparar();
+  assert.equal((await b.uno(`select count(*)::int n from recetas_prep`)).n, 11);
+  const ajo = await b.uno(`select r.id, r.base_cantidad::float base, (select cantidad::float from recetas_prep_items where receta_id = r.id and ingrediente = 'Aceite') aceite from recetas_prep r where nombre = 'Salsa de ajo'`);
+  assert.deepEqual([ajo.base, ajo.aceite], [1, 750]);
+  await b.como(u.insumos);
+  await assert.rejects(b.rpc('receta_prep_guardar', { p_id: ajo.id, p_datos: JSON.stringify({ nombre: 'X', base_cantidad: 1, base_unidad: 'jarra' }), p_items: JSON.stringify([{ ingrediente: 'Ajo', cantidad: 1, unidad: 'g' }]) }), /Solo Administración/);
+  await b.como(u.admin);
+  const id = await b.rpc('receta_prep_guardar', { p_id: null, p_datos: JSON.stringify({ nombre: 'Salsa de piña', grupo: 'Salsas', base_cantidad: 2, base_unidad: 'jarra', pasos: ['Licuar', ''] }),
+    p_items: JSON.stringify([{ ingrediente: 'Piña', cantidad: 500, unidad: 'g' }, { ingrediente: 'Azúcar', cantidad: '', unidad: '' }]) });
+  await b.rpc('receta_prep_guardar', { p_id: id, p_datos: JSON.stringify({ nombre: 'Salsa de piña', grupo: 'Salsas', base_cantidad: 2, base_unidad: 'jarra', pasos: ['Licuar todo'] }),
+    p_items: JSON.stringify([{ ingrediente: 'Piña', cantidad: 600, unidad: 'g' }]) });
+  const r = await b.uno(`select pasos, (select count(*)::int from recetas_prep_items where receta_id = $1) n from recetas_prep where id = $1`, [id]);
+  assert.deepEqual([r.pasos, r.n], [['Licuar todo'], 1]);
+  assert.equal((await b.uno(`select count(*)::int n from historial_auditoria where tabla = 'recetas_prep' and registro_id = $1`, [id])).n, 2);
+});
