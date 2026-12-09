@@ -568,3 +568,10 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - **Permisos en la base**: admin de sede solo consulta el CeDe de su sede y los consumos de sus sedes; mover/ajustar solo el admin de la sede productora o el CEO; `cedes` y `envios_cede` no se escriben directo.
 - Pantalla **Administración → Inventario → Sede Central**: Inventario (niveles bajos, ajustar), Producción, Envíos, Consumos, Movimientos, Historial. Revisada en pantalla con datos reales.
 - Pruebas: 43/43 (nueva prueba CeDe cubre los 8 puntos). Producción operativa sin cambios.
+
+## 2026-12-08 · Recetario de preparación · migración 034 ✅ aplicada
+- 11 recetas de la casa: Salsas (ajo, verde, rosada, BBQ) y Carnes (pollo desmechado, carne desmechada, aliño, carne molida, res y cerdo, chicharrón, costilla).
+- Cada receta tiene una base (ej. 6 kg de carne, 1 jarra) y la app calcula las cantidades para lo que se vaya a preparar.
+- Dónde: Producción de insumos → 📖 Recetario (solo ver) · Administración → Inventario → Recetario (crear/editar, queda en historial).
+- No descuenta inventario solo: los ingredientes son texto (especias, etc. no están en inventario). Lo usado se sigue registrando en "Registrar producción".
+- PENDIENTE catálogo de la carta: faltan precios de pizzas, diferencia de precios entre sedes, precio de cada asado, Lulada y Maracuyada.
