@@ -582,3 +582,7 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Apagados (no borrados): productos de ejemplo y Pepperoni. Apagados sin precio: Lulada, Maracuyada, Porción/Personal Ranchera y Carne.
 - Las pruebas usan el catálogo de ejemplo; `nuevaBase({ carta: true })` carga la carta real (prueba propia).
 - PENDIENTE: precios de pizzas (y Familiar), Lulada, Maracuyada; recetas de inventario de los productos nuevos (hoy no descuentan insumos).
+
+## 2026-12-09 · El Refugio solo vende pizza · migración 036 ✅ aplicada
+- En El Refugio solo quedan las pizzas. Comidas rápidas, jugos y heladería solo en la Sede Principal (que además es la Sede Central que produce).
+- Si algún día El Refugio vende comida rápida: ponerle precio en Catálogo para esa sede.

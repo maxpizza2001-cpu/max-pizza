@@ -1290,9 +1290,11 @@ test('Carta real: categorías y precios de la carta, ejemplos apagados, opciones
   const R = b.sedes['El Refugio'];
   const precio = async (n, s) => Number((await b.uno(`select ps.precio from productos p join productos_sede ps on ps.producto_id = p.id where p.nombre = $1 and ps.sede_id = $2`, [n, s])).precio);
   assert.equal(await precio('Clásica', S), 14000);
-  assert.equal(await precio('Clásica', R), 14000);
+  const enRefugio = async (n) => (await b.uno(`select count(*)::int n from productos p join productos_sede ps on ps.producto_id = p.id where p.nombre = $1 and ps.sede_id = $2`, [n, R])).n;
+  assert.equal(await enRefugio('Clásica'), 0, 'El Refugio solo vende pizza');
+  assert.equal(await enRefugio('Porción Hawaiana'), 1);
   assert.equal(await precio('Crispy Max', S), 25000);
-  assert.equal(await precio('Dorilocos mini', R), 10000);
+  assert.equal(await precio('Dorilocos mini', S), 10000);
   assert.equal(await precio('Lomo de res 300 g', S), 25000);
   assert.equal(await precio('Jugo familiar en leche', S), 12000);
   const apagados = (await b.q(`select nombre from productos where not activo order by nombre`)).map((x) => x.nombre);
