@@ -575,3 +575,10 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Dónde: Producción de insumos → 📖 Recetario (solo ver) · Administración → Inventario → Recetario (crear/editar, queda en historial).
 - No descuenta inventario solo: los ingredientes son texto (especias, etc. no están en inventario). Lo usado se sigue registrando en "Registrar producción".
 - PENDIENTE catálogo de la carta: faltan precios de pizzas, diferencia de precios entre sedes, precio de cada asado, Lulada y Maracuyada.
+
+## 2026-12-09 · Carta real · migración 035 ✅ aplicada
+- 39 productos de la carta (hamburguesas, perros, Salchi Max, picadas, arepas, empaquetados grande/mini, asados, jugos, heladería) con el mismo precio en ambas sedes. Total activos: 45 (con las 6 pizzas).
+- Jugos y Salchi Carnes: sabor/carne como opción en la tienda; el mesero lo escribe en la nota.
+- Apagados (no borrados): productos de ejemplo y Pepperoni. Apagados sin precio: Lulada, Maracuyada, Porción/Personal Ranchera y Carne.
+- Las pruebas usan el catálogo de ejemplo; `nuevaBase({ carta: true })` carga la carta real (prueba propia).
+- PENDIENTE: precios de pizzas (y Familiar), Lulada, Maracuyada; recetas de inventario de los productos nuevos (hoy no descuentan insumos).
