@@ -5,7 +5,8 @@ import { randomUUID } from 'node:crypto';
 
 const dirMig = new URL('../supabase/migrations/', import.meta.url);
 
-export async function nuevaBase() {
+// carta: true carga también la carta real (por defecto las pruebas usan el catálogo de ejemplo)
+export async function nuevaBase({ carta = false } = {}) {
   const db = new PGlite();
   await db.exec(`
     create role authenticated; create role anon;
@@ -22,7 +23,7 @@ export async function nuevaBase() {
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   `);
-  for (const f of readdirSync(dirMig).filter((f) => f.endsWith('.sql')).sort()) {
+  for (const f of readdirSync(dirMig).filter((f) => f.endsWith('.sql') && (carta || !f.includes('_carta_real'))).sort()) {
     try {
       await db.exec(readFileSync(new URL(f, dirMig), 'utf8'));
     } catch (e) {

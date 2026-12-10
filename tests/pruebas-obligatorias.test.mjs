@@ -1283,3 +1283,30 @@ test('Recetario: vienen las 11 recetas; Producción solo lee; Administración cr
   assert.deepEqual([r.pasos, r.n], [['Licuar todo'], 1]);
   assert.equal((await b.uno(`select count(*)::int n from historial_auditoria where tabla = 'recetas_prep' and registro_id = $1`, [id])).n, 2);
 });
+
+test('Carta real: categorías y precios de la carta, ejemplos apagados, opciones de sabor, y se puede vender', async () => {
+  const b = await nuevaBase({ carta: true });
+  const S = b.principal;
+  const R = b.sedes['El Refugio'];
+  const precio = async (n, s) => Number((await b.uno(`select ps.precio from productos p join productos_sede ps on ps.producto_id = p.id where p.nombre = $1 and ps.sede_id = $2`, [n, s])).precio);
+  assert.equal(await precio('Clásica', S), 14000);
+  assert.equal(await precio('Clásica', R), 14000);
+  assert.equal(await precio('Crispy Max', S), 25000);
+  assert.equal(await precio('Dorilocos mini', R), 10000);
+  assert.equal(await precio('Lomo de res 300 g', S), 25000);
+  assert.equal(await precio('Jugo familiar en leche', S), 12000);
+  const apagados = (await b.q(`select nombre from productos where not activo order by nombre`)).map((x) => x.nombre);
+  for (const n of ['Hamburguesa', 'Gaseosa', 'Porción Pepperoni', 'Lulada', 'Porción Ranchera']) assert.ok(apagados.includes(n), n);
+  assert.ok(!apagados.includes('Porción Hawaiana'));
+  assert.equal((await b.uno(`select count(*)::int n from producto_opciones o join productos p on p.id = o.producto_id where p.nombre = 'Jugo vaso en agua'`)).n, 7);
+  assert.equal((await b.uno(`select count(*)::int n from productos where activo and categoria_id = (select id from categorias where nombre = 'Max Empaquetados')`)).n, 8);
+  // Se corre dos veces sin duplicar
+  await b.db.exec((await import('node:fs')).readFileSync(new URL('../supabase/migrations/20261209000035_carta_real.sql', import.meta.url), 'utf8'));
+  assert.equal((await b.uno(`select count(*)::int n from productos where nombre = 'Clásica'`)).n, 1);
+  // El mesero vende una Clásica y un jugo con el sabor anotado
+  const mesero = await b.usuario('MeseroCarta', [[S, 'mesero']]);
+  await b.como(mesero);
+  const e = await b.rpc('enviar_pedido_mesa', { p_op: op(), p_sede: S, p_mesa: 3,
+    p_lineas: JSON.stringify([linea(await b.producto('Clásica'), 1), linea(await b.producto('Jugo vaso en agua'), 2, 'Mango')]) });
+  assert.equal(Number((await b.uno(`select total from cuentas where id = $1`, [e.cuenta_id])).total), 22000);
+});
