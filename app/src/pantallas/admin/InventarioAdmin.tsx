@@ -3,6 +3,7 @@ import { nuevaOperacion, rpc, sb } from '../../lib/supabase';
 import { cant, hora } from '../../lib/formato';
 import { Ventana } from '../../componentes/Piezas';
 import { factor, unidadEscrita } from '../../componentes/Inventario';
+import { PorRecibir } from './Cedes';
 import { ElegirSede, guardar, q, Titulo, UBICACIONES, useAviso, useConsulta, type Sede, type SedeSel } from './comun';
 
 const TIPOS: Record<string, string> = {
@@ -17,6 +18,7 @@ export function InventarioAdmin({ sede, sedes }: { sede: SedeSel; sedes: Sede[] 
   return (
     <div className="pila">
       <Titulo accion={sede === 'todas' && <ElegirSede sedes={sedes} valor={s} onCambio={setMiSede} />} sub="Cuánto hay de cada insumo en cada lugar, lo que se movió y los conteos del equipo.">Inventario</Titulo>
+      <PorRecibir sedes={[s]} />
       <div className="pestanas" role="tablist">
         {([['saldos', 'Saldos'], ['movimientos', 'Movimientos'], ['conteos', 'Conteos reportados'], ['insumos', 'Insumos']] as const).map(([k, n]) => (
           <button key={k} className={vista === k ? 'activa' : ''} onClick={() => setVista(k)}>{n}</button>

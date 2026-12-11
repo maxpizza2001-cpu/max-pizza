@@ -1232,7 +1232,26 @@ test('Centros de producción · lugar propio con su inventario; la sede del mism
   const envio = await b.rpc('cede_enviar', { p_op: op(), p_cede: cede, p_sede: R, p_origen: 'tortas', p_destino: 'tortas',
     p_items: JSON.stringify([{ insumo_id: torta, cantidad: 10 }]) });
   assert.equal(await fis(C, 'tortas'), antes + 15);
-  assert.equal(await fis(R, 'tortas'), antesR + 10);
+  assert.equal(await fis(R, 'tortas'), antesR, 'en camino: todavía no entra a El Refugio');
+  // Anular otro despacho que no llegó: vuelve al centro
+  const otro = await b.rpc('cede_enviar', { p_op: op(), p_cede: cede, p_sede: R, p_origen: 'tortas', p_destino: 'tortas',
+    p_items: JSON.stringify([{ insumo_id: torta, cantidad: 3 }]) });
+  assert.equal(await fis(C, 'tortas'), antes + 12);
+  await b.rpc('cede_anular', { p_op: op(), p_envio: otro.envio_id, p_motivo: 'No salió el domicilio' });
+  assert.equal(await fis(C, 'tortas'), antes + 15);
+  // El Refugio recibe: llegaron 8 de 10 (debe decir qué pasó); entra solo lo recibido, una sola vez
+  await b.como(adminR);
+  assert.equal((await b.q(`select * from despachos_por_recibir($1)`, [R])).length, 1);
+  await assert.rejects(b.rpc('cede_recibir', { p_op: op(), p_envio: envio.envio_id, p_items: JSON.stringify([{ insumo_id: torta, cantidad: 8 }]) }), /escribe qué pasó/);
+  const opR = op();
+  await b.rpc('cede_recibir', { p_op: opR, p_envio: envio.envio_id, p_items: JSON.stringify([{ insumo_id: torta, cantidad: 8 }]), p_nota: 'Dos se partieron' });
+  await b.rpc('cede_recibir', { p_op: opR, p_envio: envio.envio_id, p_items: JSON.stringify([{ insumo_id: torta, cantidad: 8 }]), p_nota: 'Dos se partieron' });
+  await assert.rejects(b.rpc('cede_recibir', { p_op: op(), p_envio: envio.envio_id }), /ya se recibió/);
+  await assert.rejects(b.rpc('cede_anular', { p_op: op(), p_envio: envio.envio_id, p_motivo: 'Intento' }), /Solo el responsable/);
+  assert.equal(await fis(R, 'tortas'), antesR + 8);
+  assert.equal(await fis(C, 'tortas'), antes + 15, 'recibir no vuelve a tocar el centro');
+  assert.equal((await b.q(`select * from despachos_por_recibir($1)`, [R])).length, 0);
+  await b.como(resp);
   await assert.rejects(b.rpc('cede_enviar', { p_op: op(), p_cede: cede, p_sede: S, p_origen: 'tortas', p_destino: 'tortas',
     p_items: JSON.stringify([{ insumo_id: torta, cantidad: 1 }]) }), /comparte edificio/);
 
@@ -1252,7 +1271,7 @@ test('Centros de producción · lugar propio con su inventario; la sede del mism
   const opD = op();
   await b.rpc('cede_devolver', { p_op: opD, p_envio: envio.envio_id, p_motivo: 'Se envió de más' });
   await b.rpc('cede_devolver', { p_op: opD, p_envio: envio.envio_id, p_motivo: 'Se envió de más' });
-  assert.equal(await fis(C, 'tortas'), antes + 25);
+  assert.equal(await fis(C, 'tortas'), antes + 23, 'vuelven las 8 que entraron');
   assert.equal(await fis(R, 'tortas'), antesR);
 
   // CEO: crea otro centro (lugar propio, inventario vacío) y cambia a quién abastece

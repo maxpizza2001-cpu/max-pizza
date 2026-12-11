@@ -6,6 +6,7 @@ import { q, Titulo, useConsulta, usePermisos, useSedes, type SedeSel } from './c
 import { useEffect } from 'react';
 import { useAbrir } from '../../lib/abrir';
 import { Sedes } from './Sedes';
+import { PorRecibir } from './Cedes';
 import { Equipo } from './Equipo';
 import { Checklists } from './Checklists';
 import { Reglas } from './Reglas';
@@ -147,6 +148,7 @@ function Inicio({ sede, sedes, ir }: { sede: SedeSel; sedes: { id: string; nombr
 
   return (
     <div className="pila">
+      <PorRecibir sedes={sede === 'todas' ? sedes.map((x) => x.id) : [sede]} />
       <div>
         <h2 style={{ fontSize: 24 }}>Resumen de hoy</h2>
         <div className="texto-sec">{sede === 'todas' ? 'Todas tus sedes' : nombreSede(sede)} · lo que necesita tu atención primero</div>

@@ -146,6 +146,7 @@ function Envios({ c }: { c: Cede }) {
   const [dias, setDias] = useState(30);
   const { datos } = useConsulta('cede-env', () => rpc<any[]>('cede_envios', { p_cede: c.id, p_desde: desdeDias(dias) }), [c.id, dias], ['envios_cede']);
   const [devolver, setDevolver] = useState<any | null>(null);
+  const [anular, setAnular] = useState<any | null>(null);
   return (
     <div className="pila">
       <Rango valor={dias} onCambio={setDias} />
@@ -155,15 +156,43 @@ function Envios({ c }: { c: Cede }) {
           <div className="fila entre" style={{ flexWrap: 'wrap', gap: 8 }}>
             <div><b>{e.tipo === 'envio' ? '🚚 Envío a' : '↩ Devolución de'} {e.sede}</b>
               <div className="texto-sec">{hora(e.creado_en)} · {UBICACIONES[e.ubic_origen] ?? e.ubic_origen} → {UBICACIONES[e.ubic_destino] ?? e.ubic_destino} · {e.quien ?? '—'}</div></div>
-            {e.tipo === 'envio' && (e.devuelto ? <span className="chip">↩ Devuelto</span>
-              : c.puede_mover && <button className="btn btn-suave" style={{ padding: '6px 12px' }} onClick={() => setDevolver(e)}>Devolver</button>)}
+            {e.tipo === 'envio' && (
+              <div className="fila" style={{ gap: 6 }}>
+                <span className={'estado ' + (e.estado === 'enviado' ? 'estado-media' : e.estado === 'anulado' ? 'estado-proceso' : 'estado-baja')}>
+                  {e.estado === 'enviado' ? '🚚 En camino' : e.estado === 'anulado' ? 'Anulado' : '✓ Recibido'}</span>
+                {e.devuelto ? <span className="chip">↩ Devuelto</span>
+                  : c.puede_mover && e.estado === 'enviado' ? <button className="btn btn-suave" style={{ padding: '6px 12px' }} onClick={() => setAnular(e)}>Anular</button>
+                  : c.puede_mover && e.estado === 'recibido' && <button className="btn btn-suave" style={{ padding: '6px 12px' }} onClick={() => setDevolver(e)}>Devolver</button>}
+              </div>)}
           </div>
           <div className="fila" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>{e.items.map((it: any) => <span key={it.insumo_id} className="chip">{it.nombre}: <b>{cant(n(it.cantidad), it.unidad)}</b></span>)}</div>
           {e.motivo && <div className="texto-sec" style={{ marginTop: 6 }}>Motivo: {e.motivo}</div>}
+          {e.estado === 'recibido' && e.recibido_en && <div className="texto-sec" style={{ marginTop: 6 }}>Recibió {e.recibio ?? '—'} · {hora(e.recibido_en)}
+            {(e.recibido_items ?? []).filter((it: any) => n(it.cantidad) < n(it.enviado)).map((it: any) => <span key={it.insumo_id}> · <b style={{ color: '#D9463B' }}>{it.nombre}: llegó {cant(n(it.cantidad), it.unidad)} de {cant(n(it.enviado), it.unidad)}</b></span>)}
+            {e.nota_recepcion ? ` · ${e.nota_recepcion}` : ''}</div>}
+          {e.estado === 'anulado' && e.nota_recepcion && <div className="texto-sec" style={{ marginTop: 6 }}>Anulado: {e.nota_recepcion}</div>}
         </div>
       ))}
       {devolver && <Devolver e={devolver} onCerrar={() => setDevolver(null)} />}
+      {anular && <Anular e={anular} onCerrar={() => setAnular(null)} />}
     </div>
+  );
+}
+
+function Anular({ e, onCerrar }: { e: any; onCerrar: () => void }) {
+  const aviso = useAviso();
+  const [motivo, setMotivo] = useState('');
+  const [op] = useState(nuevaOperacion);
+  const ok = async () => { try { await rpc('cede_anular', { p_op: op, p_envio: e.id, p_motivo: motivo.trim() }); window.dispatchEvent(new Event('mp:cambio')); onCerrar(); } catch (x) { aviso.error(x); } };
+  return (
+    <Ventana titulo={`Anular despacho a ${e.sede}`} onCerrar={onCerrar}>
+      <div className="pila">
+        <div className="texto-sec">Todavía no lo han recibido. Todo vuelve al inventario del centro y el despacho queda anulado (no se borra).</div>
+        <div className="campo"><label>¿Por qué se anula?</label><input autoFocus placeholder="Ej: No salió el domicilio" value={motivo} onChange={(x) => setMotivo(x.target.value)} /></div>
+        {aviso.vista}
+        <button className="btn btn-principal btn-ancho" disabled={motivo.trim().length < 3} onClick={ok}>Confirmar anulación</button>
+      </div>
+    </Ventana>
   );
 }
 
@@ -285,7 +314,7 @@ function Enviar({ c, onCerrar }: { c: Cede; onCerrar: () => void }) {
         <div className="pila">
           <div>Vas a mandar a <b>{nombreSede}</b> ({UBICACIONES[origen]} → {UBICACIONES[destino]}):</div>
           {items.map((i) => <div key={i.x.insumo_id} className="fila entre"><span>{i.x.insumo}</span><b>{cant(i.v * factor(i.x.unidad), i.x.unidad)}</b></div>)}
-          <div className="texto-sec" style={{ fontSize: 13 }}>Se resta del centro y se suma en {nombreSede}. Queda registrado quién y a qué hora.</div>
+          <div className="texto-sec" style={{ fontSize: 13 }}>Sale ya del centro y queda 🚚 en camino. Se suma en {nombreSede} cuando su administrador confirme que lo recibió.</div>
           {aviso.vista}
           <div className="fila" style={{ gap: 8 }}>
             <button className="btn btn-suave" onClick={() => setRevisar(false)}>Corregir</button>
@@ -341,6 +370,64 @@ function EditarCede({ c, sedes, onCerrar }: { c: Cede | null; sedes: Sede[]; onC
         <div className="texto-sec" style={{ fontSize: 13 }}>Quitar una sede no borra nada: sus despachos y movimientos quedan en el historial.</div>
         {aviso.vista}
         <button className="btn btn-principal btn-ancho" disabled={nombre.trim().length < 2} onClick={ok}>{c ? 'Guardar cambios' : 'Crear centro'}</button>
+      </div>
+    </Ventana>
+  );
+}
+
+/** En la sede: despachos del centro que faltan por recibir. Se confirma lo que llegó y solo eso entra al inventario. */
+export function PorRecibir({ sedes }: { sedes: string[] }) {
+  const { datos } = useConsulta('por-recibir', async () => (await Promise.all(sedes.filter(Boolean).map((s) =>
+    rpc<any[]>('despachos_por_recibir', { p_sede: s })))).flat(), [sedes.join(',')], ['envios_cede']);
+  const [abierto, setAbierto] = useState<any | null>(null);
+  if (!datos?.length) return null;
+  return (
+    <div className="pila">
+      {datos.map((e) => (
+        <div key={e.id} className="tarjeta" style={{ borderColor: '#E3A21A', borderWidth: 2 }}>
+          <div className="fila entre" style={{ flexWrap: 'wrap', gap: 10 }}>
+            <div><b>📦 Tienes un despacho por recibir</b>
+              <div className="texto-sec">De {e.centro} · {hora(e.creado_en)} · {e.items.length} {e.items.length === 1 ? 'producto' : 'productos'} para {UBICACIONES[e.ubic_destino] ?? e.ubic_destino}</div></div>
+            <button className="btn btn-principal" onClick={() => setAbierto(e)}>Revisar y recibir</button>
+          </div>
+        </div>
+      ))}
+      {abierto && <Recibir e={abierto} onCerrar={() => setAbierto(null)} />}
+    </div>
+  );
+}
+
+function Recibir({ e, onCerrar }: { e: any; onCerrar: () => void }) {
+  const aviso = useAviso();
+  const [op] = useState(nuevaOperacion);
+  const [cants, setCants] = useState<Record<string, string>>(() =>
+    Object.fromEntries(e.items.map((it: any) => [it.insumo_id, String(n(it.cantidad) / factor(it.unidad))])));
+  const [nota, setNota] = useState('');
+  const filas = e.items.map((it: any) => ({ it, v: Number((cants[it.insumo_id] ?? '').replace(',', '.')) * factor(it.unidad) }));
+  const malo = filas.find((f: any) => !(f.v >= 0) || f.v > n(f.it.cantidad) + 1e-9);
+  const falta = filas.some((f: any) => f.v < n(f.it.cantidad) - 1e-9);
+  const ok = async () => {
+    try {
+      await rpc('cede_recibir', { p_op: op, p_envio: e.id, p_items: filas.map((f: any) => ({ insumo_id: f.it.insumo_id, cantidad: f.v })), p_nota: nota });
+      window.dispatchEvent(new Event('mp:cambio')); onCerrar();
+    } catch (x) { aviso.error(x); }
+  };
+  return (
+    <Ventana titulo={`Recibir despacho de ${e.centro}`} onCerrar={onCerrar} ancho={560}>
+      <div className="pila">
+        <div className="texto-sec">Cuenta lo que llegó. Si llegó todo, solo confirma. Si llegó menos, corrige el número.</div>
+        {filas.map(({ it }: any) => (
+          <div key={it.insumo_id} className="fila entre" style={{ gap: 10 }}>
+            <div style={{ flex: 1 }}><b>{it.nombre}</b><div className="texto-sec">Mandaron {cant(n(it.cantidad), it.unidad)}</div></div>
+            <input style={{ width: 110 }} inputMode="decimal" value={cants[it.insumo_id] ?? ''} placeholder={unidadEscrita(it.unidad)}
+              onChange={(x) => setCants({ ...cants, [it.insumo_id]: x.target.value.replace(/[^\d.,]/g, '') })} />
+          </div>
+        ))}
+        {malo && <div className="error">No puede llegar más de lo que mandaron: {malo.it.nombre}.</div>}
+        {falta && <div className="campo"><label>Llegó menos: ¿qué pasó?</label><input autoFocus value={nota} onChange={(x) => setNota(x.target.value)} placeholder="Ej: Dos tortas llegaron partidas" /></div>}
+        {aviso.vista}
+        <button className="btn btn-principal btn-ancho" disabled={!!malo || (falta && nota.trim().length < 3)} onClick={ok}>
+          {falta ? 'Confirmar recepción (llegó menos)' : 'Confirmar recepción completa'}</button>
       </div>
     </Ventana>
   );
