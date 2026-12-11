@@ -5,6 +5,7 @@ import { sb } from './supabase';
 export type Producto = {
   id: string; nombre: string; foto_url: string | null; formato: 'porcion' | 'personal' | 'unidad';
   estacion: 'horno' | 'rapidas' | 'armado' | 'ninguna'; tipo: 'pizza' | 'rapida' | 'bebida'; precio: number;
+  categoria?: string;
   disponible: number | null;   // null = no se controla por unidades listas (se prepara al momento)
 };
 
@@ -51,7 +52,7 @@ export function useCatalogo(sede: string) {
   const [productos, setProductos] = useState<Producto[]>([]);
   const cargar = useCallback(async () => {
     const [ps, rs, ss] = await Promise.all([
-      sb.from('productos_sede').select('precio, disponible, productos!inner(id, nombre, foto_url, formato, estacion, activo, categorias(tipo, orden))')
+      sb.from('productos_sede').select('precio, disponible, productos!inner(id, nombre, foto_url, formato, estacion, activo, categorias(nombre, tipo, orden))')
         .eq('sede_id', sede).eq('disponible', true).eq('productos.activo', true),
       sb.from('recetas').select('producto_id, receta_detalles(insumo_id, cantidad, ubicacion)').eq('vigente', true),
       sb.from('v_saldos').select('ubicacion, insumo_id, disponible').eq('sede_id', sede),
@@ -71,7 +72,7 @@ export function useCatalogo(sede: string) {
         if (det.length) disponible = Math.max(0, Math.floor(Math.min(...det.map((d) => (saldo.get(`${d.ubicacion}/${d.insumo_id}`) ?? 0) / Number(d.cantidad)))));
       }
       return { id: p.id, nombre: p.nombre, foto_url: p.foto_url, formato: p.formato, estacion: p.estacion,
-        tipo: p.categorias?.tipo ?? 'pizza', precio: Number(x.precio), disponible, _orden: p.categorias?.orden ?? 0 } as Producto & { _orden: number };
+        tipo: p.categorias?.tipo ?? 'pizza', categoria: p.categorias?.nombre ?? '', precio: Number(x.precio), disponible, _orden: p.categorias?.orden ?? 0 } as Producto & { _orden: number };
     }).sort((a: any, b: any) => a._orden - b._orden || a.nombre.localeCompare(b.nombre, 'es'));
     setProductos(lista);
     try { localStorage.setItem(clave, JSON.stringify(lista)); } catch { /* sin espacio */ }
