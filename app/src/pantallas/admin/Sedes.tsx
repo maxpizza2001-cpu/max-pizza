@@ -103,12 +103,14 @@ function DetalleSede({ sede, ceo }: { sede: Sede; ceo: boolean }) {
 }
 
 function NuevaSede({ sedes, onCerrar }: { sedes: Sede[]; onCerrar: () => void }) {
-  const [f, setF] = useState({ nombre: '', mesas: '10', copiar: sedes[0]?.id ?? '' });
+  const [f, setF] = useState({ nombre: '', mesas: '10', copiar: sedes[0]?.id ?? '', inv: 'vacio', centro: '', otra: sedes[0]?.id ?? '' });
+  const { datos: centros } = useConsulta('centros-nueva', () => rpc<any[]>('mis_cedes'), [], []);
   const aviso = useAviso();
   const [enviando, setEnviando] = useState(false);
   async function crear() {
     setEnviando(true);
-    try { await rpc('crear_sede', { p_nombre: f.nombre, p_mesas: Number(f.mesas), p_copiar_de: f.copiar || null }); window.dispatchEvent(new Event('mp:cambio')); onCerrar(); }
+    try { await rpc('crear_sede', { p_nombre: f.nombre, p_mesas: Number(f.mesas), p_copiar_de: f.copiar || null,
+      p_inventario: f.inv, p_inv_desde: f.inv === 'centro' ? (f.centro || centros?.[0]?.id || null) : f.inv === 'sede' ? f.otra || null : null }); window.dispatchEvent(new Event('mp:cambio')); onCerrar(); }
     catch (e) { aviso.error(e); setEnviando(false); }
   }
   return (
@@ -122,7 +124,14 @@ function NuevaSede({ sedes, onCerrar }: { sedes: Sede[]; onCerrar: () => void })
             {sedes.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
           </select>
         </div>
-        <div className="texto-sec">Se crean las estaciones (horno y comidas rápidas) y las ubicaciones de inventario en cero.</div>
+        <div className="campo"><label>Inventario de la sede</label>
+          {([['vacio', 'Vacío (lo voy llenando)'], ['centro', 'Con los productos de un centro de producción'], ['sede', 'Copiando los productos de otra sede']] as const).map(([k, t]) => (
+            <label key={k} className="fila" style={{ gap: 8, fontWeight: 600, padding: '3px 0' }}><input type="radio" checked={f.inv === k} onChange={() => setF({ ...f, inv: k })} /> {t}</label>
+          ))}
+          {f.inv === 'centro' && <select value={f.centro} onChange={(e) => setF({ ...f, centro: e.target.value })}>{(centros ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select>}
+          {f.inv === 'sede' && <select value={f.otra} onChange={(e) => setF({ ...f, otra: e.target.value })}>{sedes.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select>}
+        </div>
+        <div className="texto-sec">Se copian los productos, nunca las cantidades. Las cantidades se ponen después en Inventario → Inventario inicial.</div>
         {aviso.vista}
         <button className="btn btn-principal btn-ancho" disabled={!f.nombre.trim() || enviando} onClick={crear}>Crear sede</button>
       </div>

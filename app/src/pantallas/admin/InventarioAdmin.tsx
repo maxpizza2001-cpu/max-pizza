@@ -14,13 +14,13 @@ const TIPOS: Record<string, string> = {
 export function InventarioAdmin({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
   const [miSede, setMiSede] = useState(sede !== 'todas' ? sede : sedes[0]?.id ?? '');
   const s = sede !== 'todas' ? sede : miSede || sedes[0]?.id;
-  const [vista, setVista] = useState<'saldos' | 'movimientos' | 'conteos' | 'insumos'>('saldos');
+  const [vista, setVista] = useState<'saldos' | 'movimientos' | 'conteos' | 'insumos' | 'apertura'>('saldos');
   return (
     <div className="pila">
       <Titulo accion={sede === 'todas' && <ElegirSede sedes={sedes} valor={s} onCambio={setMiSede} />} sub="Cuánto hay de cada insumo en cada lugar, lo que se movió y los conteos del equipo.">Inventario</Titulo>
       <PorRecibir sedes={[s]} />
       <div className="pestanas" role="tablist">
-        {([['saldos', 'Saldos'], ['movimientos', 'Movimientos'], ['conteos', 'Conteos reportados'], ['insumos', 'Insumos']] as const).map(([k, n]) => (
+        {([['saldos', 'Saldos'], ['movimientos', 'Movimientos'], ['conteos', 'Conteos reportados'], ['insumos', 'Insumos'], ['apertura', 'Inventario inicial']] as const).map(([k, n]) => (
           <button key={k} className={vista === k ? 'activa' : ''} onClick={() => setVista(k)}>{n}</button>
         ))}
       </div>
@@ -28,6 +28,7 @@ export function InventarioAdmin({ sede, sedes }: { sede: SedeSel; sedes: Sede[] 
       {s && vista === 'movimientos' && <Movimientos sede={s} />}
       {s && vista === 'conteos' && <Conteos sede={s} />}
       {vista === 'insumos' && <Insumos />}
+      {s && vista === 'apertura' && <Apertura sede={s} />}
     </div>
   );
 }
@@ -224,6 +225,55 @@ function Insumos() {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Inventario inicial (apertura): se cuentan las cantidades de un lugar y quedan con responsable y fecha */
+function Apertura({ sede }: { sede: string }) {
+  const aviso = useAviso();
+  const [ubic, setUbic] = useState('bodega');
+  const [cants, setCants] = useState<Record<string, string>>({});
+  const [extra, setExtra] = useState<string[]>([]);
+  const [resp, setResp] = useState('');
+  const [fecha, setFecha] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }));
+  const [op, setOp] = useState(nuevaOperacion);
+  const { datos: filas, recargar } = useConsulta('apertura', async () => (await sb.from('v_saldos').select('insumo_id, insumo, unidad, fisico')
+    .eq('sede_id', sede).eq('ubicacion', ubic).order('insumo')).data ?? [], [sede, ubic], ['saldos_stock']);
+  const { datos: insumos } = useConsulta('apertura-insumos', async () => (await sb.from('insumos').select('id, nombre, unidad').order('nombre')).data ?? [], [], []);
+  const lista = [...(filas ?? []), ...extra.filter((id) => !(filas ?? []).some((f: any) => f.insumo_id === id))
+    .map((id) => { const i = (insumos ?? []).find((x: any) => x.id === id); return { insumo_id: id, insumo: i?.nombre, unidad: i?.unidad, fisico: 0 }; })];
+  const items = lista.filter((x: any) => (cants[x.insumo_id] ?? '') !== '')
+    .map((x: any) => ({ ubicacion: ubic, insumo_id: x.insumo_id, cantidad: Number(cants[x.insumo_id].replace(',', '.')) * factor(x.unidad) }));
+  const guardarTodo = async () => {
+    try {
+      await rpc('inventario_apertura', { p_op: op, p_sede: sede, p_items: items, p_responsable: resp.trim(), p_fecha: fecha });
+      aviso.ok(`✓ Inventario inicial guardado (${items.length} productos)`); setCants({}); setExtra([]); setOp(nuevaOperacion()); recargar();
+    } catch (e) { aviso.error(e); }
+  };
+  return (
+    <div className="tarjeta pila">
+      <div className="texto-sec">Escribe lo que contaste. Solo cambian los productos que llenes; queda registrado quién contó y cuándo.</div>
+      <div className="fila" style={{ gap: 10, flexWrap: 'wrap' }}>
+        <div className="campo" style={{ flex: 1 }}><label>Lugar</label>
+          <select value={ubic} onChange={(e) => { setUbic(e.target.value); setCants({}); setExtra([]); }}>{Object.entries(UBICACIONES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>
+        <div className="campo" style={{ flex: 1 }}><label>Responsable del conteo</label><input value={resp} onChange={(e) => setResp(e.target.value)} placeholder="Ej: Doña Marta" /></div>
+        <div className="campo"><label>Fecha</label><input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></div>
+      </div>
+      {lista.map((x: any) => (
+        <div key={x.insumo_id} className="fila entre" style={{ gap: 10 }}>
+          <div style={{ flex: 1 }}><b>{x.insumo}</b><div className="texto-sec">Hoy dice {cant(Number(x.fisico), x.unidad)}</div></div>
+          <input style={{ width: 110 }} inputMode="decimal" placeholder={unidadEscrita(x.unidad)} value={cants[x.insumo_id] ?? ''}
+            onChange={(e) => setCants({ ...cants, [x.insumo_id]: e.target.value.replace(/[^\d.,]/g, '') })} />
+        </div>
+      ))}
+      <select value="" onChange={(e) => e.target.value && setExtra([...extra, e.target.value])}>
+        <option value="">＋ Agregar otro producto a este lugar…</option>
+        {(insumos ?? []).filter((i: any) => !lista.some((x: any) => x.insumo_id === i.id)).map((i: any) => <option key={i.id} value={i.id}>{i.nombre}</option>)}
+      </select>
+      {aviso.vista}
+      <button className="btn btn-principal btn-ancho" disabled={!items.length || resp.trim().length < 2} onClick={guardarTodo}>
+        Guardar inventario inicial{items.length ? ` (${items.length})` : ''}</button>
     </div>
   );
 }

@@ -161,9 +161,9 @@ function SelectorAccesos({ sel: { sedes, esCeo }, valor, onCambio }: { sel: Sel;
     <div className="pila" style={{ gap: 10 }}>
       {sedes.filter((s) => s.activa).map((s) => (
         <div key={s.id}>
-          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>📍 {s.nombre}</div>
+          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{s.tipo === 'centro' ? '🏭' : '📍'} {s.nombre}</div>
           <div className="fila envolver" style={{ gap: 5 }}>
-            {Object.entries(ROLES).filter(([r]) => esCeo || !ROLES_ADMIN.includes(r)).map(([r, n]) => (
+            {Object.entries(ROLES).filter(([r]) => (esCeo || !ROLES_ADMIN.includes(r)) && (s.tipo !== 'centro' || ['admin', 'tortas', 'insumos'].includes(r))).map(([r, n]) => (
               <button key={r} type="button" className={'pastilla' + (tiene(s.id, r) ? ' activa' : '')} style={{ padding: '6px 10px', fontSize: 13 }} onClick={() => alternar(s.id, r)}>{tiene(s.id, r) ? '✓ ' : ''}{n}</button>
             ))}
           </div>

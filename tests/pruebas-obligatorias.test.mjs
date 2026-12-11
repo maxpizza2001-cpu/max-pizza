@@ -1313,6 +1313,37 @@ test('Centros de producción · lugar propio con su inventario; la sede del mism
   await b.q(`reset role`);
 });
 
+test('Sede nueva · inventario vacío, del centro o copiado de otra sede (sin cantidades) y apertura con responsable y fecha', async () => {
+  const { b, S, u } = await preparar({ centro: true });
+  const ceo = await b.usuario('Ceo', [[S, 'ceo']]);
+  const cede = (await b.uno(`select id from cedes limit 1`)).id;
+  const filas = async (sede) => (await b.uno(`select count(*)::int n, coalesce(sum(fisico), 0)::numeric f from saldos_stock where sede_id = $1`, [sede]));
+  await b.como(u.admin);
+  await assert.rejects(b.rpc('crear_sede', { p_nombre: 'Sede X', p_mesas: 2 }), /CEO/);
+  await b.como(ceo);
+  const vacia = await b.rpc('crear_sede', { p_nombre: 'Sede Vacía', p_mesas: 2 });
+  assert.equal((await filas(vacia)).n, 0);
+  const delCentro = await b.rpc('crear_sede', { p_nombre: 'Sede Centro', p_mesas: 2, p_inventario: 'centro', p_inv_desde: cede });
+  const copia = await b.rpc('crear_sede', { p_nombre: 'Sede Copia', p_mesas: 2, p_inventario: 'sede', p_inv_desde: S });
+  assert.ok((await filas(delCentro)).n > 0 && (await filas(copia)).n > 0);
+  assert.equal(Number((await filas(delCentro)).f), 0, 'no se copian cantidades');
+  assert.equal(Number((await filas(copia)).f), 0, 'no se copian cantidades');
+  assert.equal((await b.uno(`select tipo from sedes where id = $1`, [copia])).tipo, 'local');
+  assert.equal((await b.uno(`select count(*)::int n from estaciones where sede_id = $1`, [copia])).n, 3);
+  // Apertura: deja lo contado, con responsable y fecha; reintento no duplica
+  const queso = await b.insumo('queso');
+  const opA = op();
+  const items = JSON.stringify([{ ubicacion: 'bodega', insumo_id: queso, cantidad: 5000 }]);
+  await assert.rejects(b.rpc('inventario_apertura', { p_op: op(), p_sede: copia, p_items: items, p_responsable: '', p_fecha: '2026-12-10' }), /quién/);
+  await b.rpc('inventario_apertura', { p_op: opA, p_sede: copia, p_items: items, p_responsable: 'Doña Marta', p_fecha: '2026-12-10' });
+  await b.rpc('inventario_apertura', { p_op: opA, p_sede: copia, p_items: items, p_responsable: 'Doña Marta', p_fecha: '2026-12-10' });
+  assert.equal(Number((await b.saldo(copia, 'bodega', 'queso')).fisico), 5000);
+  assert.match((await b.uno(`select motivo from movimientos_stock where sede_id = $1 and ref_tipo = 'apertura'`, [copia])).motivo, /Doña Marta · 10\/12\/2026/);
+  // El admin de otra sede no hace la apertura de esta
+  await b.como(u.admin);
+  await assert.rejects(b.rpc('inventario_apertura', { p_op: op(), p_sede: copia, p_items: items, p_responsable: 'Yo', p_fecha: '2026-12-10' }), /Solo el administrador/);
+});
+
 test('Recetario: vienen las 11 recetas; Producción solo lee; Administración crea y edita con historial', async () => {
   const { b, S, u } = await preparar();
   assert.equal((await b.uno(`select count(*)::int n from recetas_prep`)).n, 11);
