@@ -599,3 +599,7 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - "+ Nuevo despacho": sale del centro y queda 🚚 En camino. El admin de la sede (o CEO) lo recibe en Inicio o Inventario: confirma lo que llegó; si llegó menos, escribe qué pasó y solo entra lo recibido.
 - Anular (no llegó): vuelve al centro. Devolver: solo lo ya recibido. Cada paso mueve el inventario una sola vez.
 - Pendiente: Parte 3 (plantillas Abastecer sede), Parte 4 (inventario de sedes nuevas y permisos finos).
+
+## 2026-12-10 · Abastecer sede (Parte 3) · migración 040 ✅ aplicada
+- Plantillas por sede (plantillas_abasto): el responsable del centro o el CEO las crea/edita; "Abastecer sede" carga una en un despacho, se ajusta y se confirma. Cargar no mueve nada.
+- Pendiente: Parte 4 (inventario de sedes nuevas + apertura, permisos finos por centro). Futuro: sugerir cantidades por mínimos.
