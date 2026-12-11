@@ -1,6 +1,6 @@
 // Administración → Catálogo: tarjetas con foto, buscador y filtros, formulario por secciones con vista previa
 // de la tienda, duplicar, agotado, precios de varios productos, copiar precios entre sedes, ordenar y carga por Excel.
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { rpc, sb } from '../../lib/supabase';
 import { hora, plata } from '../../lib/formato';
 import { Ventana } from '../../componentes/Piezas';
@@ -340,22 +340,7 @@ function FormProducto({ id, datos, cats, sedes, sedeVer, insumos, aviso, onCerra
 
           <Seccion letra="F" titulo="Receta e inventario">
             <div className="texto-sec" style={{ fontSize: 13 }}>Qué gasta cada unidad vendida. Se descuenta sola del inventario.</div>
-            {receta.map((r, i) => {
-              const ins = insumos.find((x: any) => x.id === r.insumo_id);
-              const cambiar = (c: any) => { const n = [...receta]; n[i] = { ...n[i], ...c }; setReceta(n); };
-              return (
-                <div key={i} className="fila envolver" style={{ gap: 6 }}>
-                  <select style={{ flex: 2, minWidth: 160 }} value={r.insumo_id} onChange={(e) => cambiar({ insumo_id: e.target.value })}>
-                    <option value="">Ingrediente…</option>{insumos.map((x: any) => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
-                  <input className="entrada" style={{ width: 90 }} inputMode="decimal" value={r.cantidad} onChange={(e) => cambiar({ cantidad: e.target.value.replace(/[^\d.]/g, '') })} aria-label="Cantidad" />
-                  <span className="texto-sec" style={{ width: 54 }}>{ins?.unidad}</span>
-                  <select value={r.ubicacion} onChange={(e) => cambiar({ ubicacion: e.target.value })}>
-                    {Object.entries(UBICACIONES).map(([k, n]) => <option key={k} value={k}>desde {n}</option>)}</select>
-                  <button className="enlace" onClick={() => setReceta(receta.filter((_, j) => j !== i))} aria-label="Quitar ingrediente">✕</button>
-                </div>
-              );
-            })}
-            <button className="enlace" style={{ justifySelf: 'start' }} onClick={() => setReceta([...receta, { insumo_id: '', cantidad: '1', ubicacion: ubicacionPorDefecto }])}>＋ Agregar ingrediente</button>
+            <BuscadorReceta receta={receta} setReceta={setReceta} insumos={insumos} ubicacionPorDefecto={ubicacionPorDefecto} />
             {datos?.rec && <div className="texto-sec" style={{ fontSize: 12.5 }}>Receta versión {datos.rec.version}. Si la cambias se guarda como versión nueva; las ventas anteriores conservan la suya.</div>}
           </Seccion>
 
@@ -656,4 +641,85 @@ async function achicarFoto(archivo: File, lado = 900, calidad = 0.82): Promise<B
   const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, 'image/webp', calidad));
   if (!blob || blob.size >= archivo.size) throw new Error('sin ganancia');
   return blob;
+}
+
+// ───────── Receta: ingredientes con buscador (escribe, toca y queda agregado) ─────────
+const UNIDAD_RECETA: Record<string, string> = { g: 'gramos', ml: 'ml', und: 'und', porcion: 'porciones', torta: 'tortas' };
+const sinTildes = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+function BuscadorReceta({ receta, setReceta, insumos, ubicacionPorDefecto }: {
+  receta: { insumo_id: string; cantidad: string; ubicacion: string }[]; setReceta: (r: any[]) => void; insumos: any[]; ubicacionPorDefecto: string }) {
+  const [texto, setTexto] = useState('');
+  const [creados, setCreados] = useState<any[]>([]);
+  const [nuevo, setNuevo] = useState<{ unidad: string; categoria: string } | null>(null);
+  const [error, setError] = useState('');
+  const todos = [...insumos, ...creados.filter((c) => !insumos.some((x) => x.id === c.id))];
+  const yaEsta = (id: string) => receta.some((r) => r.insumo_id === id);
+  const palabras = sinTildes(texto.trim()).split(/\s+/).filter(Boolean);
+  const resultados = palabras.length ? todos
+    .map((x) => { const n = sinTildes(x.nombre); return { x, puntos: n.startsWith(palabras[0]) ? 2 : palabras.every((w) => n.includes(w)) ? 1 : palabras.some((w) => w.length > 2 && n.includes(w)) ? 0.5 : 0 }; })
+    .filter((r) => r.puntos > 0).sort((a, b) => b.puntos - a.puntos || a.x.nombre.localeCompare(b.x.nombre)).slice(0, 8).map((r) => r.x) : [];
+  const exacto = todos.some((x) => sinTildes(x.nombre) === sinTildes(texto.trim()));
+  const entrada = useRef<HTMLInputElement>(null);
+  const agregar = (id: string) => {
+    if (yaEsta(id)) return;
+    setReceta([...receta, { insumo_id: id, cantidad: '', ubicacion: ubicacionPorDefecto }]);
+    setTexto(''); setNuevo(null); entrada.current?.focus();
+  };
+  const cambiar = (i: number, c: any) => { const n = [...receta]; n[i] = { ...n[i], ...c }; setReceta(n); };
+  const crear = async () => {
+    try {
+      setError('');
+      const nombre = texto.trim();
+      const codigo = sinTildes(nombre).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+      const { data, error: e } = await sb.from('insumos').insert({ nombre, codigo, unidad: nuevo!.unidad, categoria: nuevo!.categoria }).select('id, nombre, unidad').single();
+      if (e) throw new Error(/permission|policy|row-level/i.test(e.message) ? 'No tienes permiso para crear ingredientes' : /duplicate|unique/i.test(e.message) ? 'Ya existe un ingrediente con ese nombre' : e.message);
+      setCreados([...creados, data]); agregar(data.id);
+    } catch (x) { setError((x as Error).message); }
+  };
+  return (
+    <div className="pila" style={{ gap: 8 }}>
+      {receta.filter((r) => r.insumo_id).length === 0 && <div className="texto-sec">Todavía no tiene ingredientes. Búscalos abajo.</div>}
+      {receta.map((r, i) => {
+        if (!r.insumo_id) return null;
+        const ins = todos.find((x) => x.id === r.insumo_id);
+        return (
+          <div key={r.insumo_id} className="fila envolver" style={{ gap: 6, alignItems: 'center' }}>
+            <b style={{ flex: 2, minWidth: 140 }}>{ins?.nombre ?? 'Ingrediente'}</b>
+            <input className="entrada" style={{ width: 90 }} inputMode="decimal" placeholder="0" value={r.cantidad} autoFocus={r.cantidad === ''}
+              onChange={(e) => cambiar(i, { cantidad: e.target.value.replace(',', '.').replace(/[^\d.]/g, '') })} aria-label={'Cantidad de ' + (ins?.nombre ?? '')} />
+            <span className="texto-sec" style={{ width: 70 }}>{UNIDAD_RECETA[ins?.unidad] ?? ins?.unidad}</span>
+            <select value={r.ubicacion} onChange={(e) => cambiar(i, { ubicacion: e.target.value })}>
+              {Object.entries(UBICACIONES).map(([k, n]) => <option key={k} value={k}>desde {n}</option>)}</select>
+            <button className="enlace" onClick={() => setReceta(receta.filter((_, j) => j !== i))} aria-label={'Quitar ' + (ins?.nombre ?? '')}>✕</button>
+          </div>
+        );
+      })}
+      <input ref={entrada} className="entrada" placeholder="🔍 Agregar ingrediente: escribe, ej. queso" value={texto} onChange={(e) => { setTexto(e.target.value); setNuevo(null); setError(''); }} />
+      {resultados.length > 0 && (
+        <div className="fila envolver" style={{ gap: 6 }}>
+          {resultados.map((x) => (
+            <button key={x.id} type="button" className={'pastilla' + (yaEsta(x.id) ? ' activa' : '')} disabled={yaEsta(x.id)} onClick={() => agregar(x.id)}
+              style={{ padding: '7px 12px', fontSize: 14 }}>{yaEsta(x.id) ? '✓ ' : '＋ '}{x.nombre} <span className="texto-sec">({UNIDAD_RECETA[x.unidad] ?? x.unidad})</span></button>
+          ))}
+        </div>
+      )}
+      {texto.trim().length > 1 && !exacto && !nuevo && (
+        <button type="button" className="enlace" style={{ justifySelf: 'start' }} onClick={() => setNuevo({ unidad: 'g', categoria: 'ingredientes' })}>
+          {resultados.length ? 'No es ninguno: ' : 'No existe: '}crear nuevo ingrediente «{texto.trim()}»</button>
+      )}
+      {nuevo && (
+        <div className="fila envolver" style={{ gap: 6 }}>
+          <span>Nuevo «{texto.trim()}» se mide en</span>
+          <select value={nuevo.unidad} onChange={(e) => setNuevo({ ...nuevo, unidad: e.target.value })}>
+            <option value="g">gramos</option><option value="ml">ml (líquido)</option><option value="und">unidades</option><option value="porcion">porciones</option></select>
+          <select value={nuevo.categoria} onChange={(e) => setNuevo({ ...nuevo, categoria: e.target.value })}>
+            {['ingredientes', 'produccion', 'porciones', 'empaques', 'bebidas', 'masa'].map((c) => <option key={c} value={c}>{c}</option>)}</select>
+          <button type="button" className="btn btn-principal" style={{ padding: '6px 12px' }} onClick={crear}>Crear y agregar</button>
+        </div>
+      )}
+      {error && <div className="error">{error}</div>}
+      {receta.some((r) => r.insumo_id && !(Number(r.cantidad) > 0)) && <div className="aviso">Escribe la cantidad de cada ingrediente: los que queden sin cantidad no se guardan en la receta.</div>}
+    </div>
+  );
 }
