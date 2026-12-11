@@ -19,6 +19,8 @@ const TIPO_MOV: Record<string, string> = { produccion: 'Producción', consumo: '
   venta: 'Venta', merma: 'Merma', ajuste: 'Ajuste', recepcion: 'Compra recibida', armado: 'Usado en armado' };
 const ACCION: Record<string, string> = { cede_crear: 'Centro creado', cede_editar: 'Centro editado', cede_vincular: 'Sedes que abastece',
   cede_desvincular: 'Sede desvinculada', cede_envio: 'Despacho a sede', cede_devolucion: 'Devolución', ajuste_stock: 'Ajuste de inventario' };
+const CATEGORIA: Record<string, string> = { produccion: 'Preparados', porciones: 'Porciones', masa: 'Masa y tortas', ingredientes: 'Ingredientes',
+  aseo: 'Aseo', empaques: 'Empaques', bebidas: 'Bebidas', otros: 'Otros' };
 const RANGOS: [string, number][] = [['Hoy', 0], ['7 días', 7], ['30 días', 30], ['90 días', 90]];
 const desdeDias = (d: number) => { const f = new Date(); f.setHours(0, 0, 0, 0); f.setDate(f.getDate() - d); return f.toISOString(); };
 const n = Number;
@@ -280,6 +282,7 @@ function Enviar({ c, onCerrar, inicial, plantilla }: { c: Cede; onCerrar: () => 
   const [cants, setCants] = useState<Record<string, string>>({});
   const [nombreP, setNombreP] = useState(plantilla?.nombre ?? '');
   const [cargado, setCargado] = useState(false);
+  const [buscar, setBuscar] = useState('');
   const [revisar, setRevisar] = useState(false);
   const [op] = useState(nuevaOperacion);
   const { datos } = useConsulta('cede-inv', () => rpc<any[]>('cede_inventario', { p_cede: c.id }), [c.id], ['saldos_stock']);
@@ -292,6 +295,8 @@ function Enviar({ c, onCerrar, inicial, plantilla }: { c: Cede; onCerrar: () => 
     })));
   }
   const disponibles = (datos ?? []).filter((x) => x.ubicacion === origen && (plantilla || n(x.disponible) > 0 || cants[x.insumo_id]));
+  const visibles = disponibles.filter((x) => !buscar.trim() || x.insumo.toLowerCase().includes(buscar.trim().toLowerCase()))
+    .sort((a, b) => (a.categoria ?? '').localeCompare(b.categoria ?? '') || a.insumo.localeCompare(b.insumo));
   const items = disponibles.map((x) => ({ x, v: Number((cants[x.insumo_id] ?? '').replace(',', '.')) })).filter((i) => i.v > 0);
   const pasado = plantilla ? undefined : items.find((i) => i.v * factor(i.x.unidad) > n(i.x.disponible));
   const guardarPlantilla = async () => {
@@ -323,13 +328,27 @@ function Enviar({ c, onCerrar, inicial, plantilla }: { c: Cede; onCerrar: () => 
               <select value={destino} onChange={(e) => setDestino(e.target.value)}>{Object.entries(UBICACIONES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></div>
           </div>
           {!disponibles.length && <div className="texto-sec">No hay nada disponible en {UBICACIONES[origen]} del centro.</div>}
-          {disponibles.map((x) => (
-            <div key={x.insumo_id} className="fila entre" style={{ gap: 10 }}>
-              <div style={{ flex: 1 }}><b>{x.insumo}</b><div className="texto-sec">Hay {cant(n(x.disponible), x.unidad)}</div></div>
-              <input style={{ width: 110 }} inputMode="decimal" placeholder={unidadEscrita(x.unidad)} value={cants[x.insumo_id] ?? ''}
-                onChange={(e) => setCants({ ...cants, [x.insumo_id]: e.target.value.replace(/[^\d.,]/g, '') })} />
+          <input placeholder="🔍 Buscar producto…" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+          {[...new Set(visibles.map((x) => x.categoria || 'otros'))].map((cat) => (
+            <div key={cat} className="pila" style={{ gap: 8 }}>
+              <div className="texto-sec" style={{ fontWeight: 800, textTransform: 'uppercase', fontSize: 12, letterSpacing: 0.5 }}>{CATEGORIA[cat] ?? cat}</div>
+              {visibles.filter((x) => (x.categoria || 'otros') === cat).map((x) => {
+                const v = Number((cants[x.insumo_id] ?? '').replace(',', '.')) || 0;
+                const tope = plantilla ? Infinity : n(x.disponible) / factor(x.unidad);
+                const poner = (nv: number) => setCants({ ...cants, [x.insumo_id]: nv > 0 ? String(Math.round(Math.min(nv, tope) * 100) / 100) : '' });
+                return (
+                  <div key={x.insumo_id} className="fila entre" style={{ gap: 8 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}><b>{x.insumo}</b><div className="texto-sec">Hay {cant(n(x.disponible), x.unidad)} · se escribe en {unidadEscrita(x.unidad)}</div></div>
+                    <button type="button" className="btn btn-suave" style={{ padding: '8px 14px', fontSize: 18 }} disabled={v <= 0} onClick={() => poner(v - 1)} aria-label={'Menos ' + x.insumo}>–</button>
+                    <input style={{ width: 70, textAlign: 'center' }} inputMode="decimal" placeholder="0" title={unidadEscrita(x.unidad)} value={cants[x.insumo_id] ?? ''}
+                      onChange={(e) => setCants({ ...cants, [x.insumo_id]: e.target.value.replace(/[^\d.,]/g, '') })} />
+                    <button type="button" className="btn btn-suave" style={{ padding: '8px 14px', fontSize: 18 }} disabled={v + 1 > tope} onClick={() => poner(v + 1)} aria-label={'Más ' + x.insumo}>+</button>
+                  </div>
+                );
+              })}
             </div>
           ))}
+          {buscar && !visibles.length && <div className="texto-sec">No hay productos con "{buscar}" en {UBICACIONES[origen]}.</div>}
           {pasado && <div className="error">No alcanza: de {pasado.x.insumo} hay {cant(n(pasado.x.disponible), pasado.x.unidad)}.</div>}
           {aviso.vista}
           {plantilla
