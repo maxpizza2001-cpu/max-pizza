@@ -594,3 +594,8 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Administración: Sedes → pestaña Centros de producción (nombre, ubicación, responsable, sedes que abastece, activo). Varios centros ↔ varias sedes (cede_sedes).
 - Copia antes del cambio en el esquema privado `respaldo` (tablas r037_*).
 - Pendiente: Parte 2 (despacho con recepción en la sede), Parte 3 (plantillas Abastecer sede), Parte 4 (inventario de sedes nuevas y permisos finos). Hay una sede "sede x" (¿de prueba?).
+
+## 2026-12-10 · Despachos con recepción (Parte 2) · migración 039 ✅ aplicada
+- "+ Nuevo despacho": sale del centro y queda 🚚 En camino. El admin de la sede (o CEO) lo recibe en Inicio o Inventario: confirma lo que llegó; si llegó menos, escribe qué pasó y solo entra lo recibido.
+- Anular (no llegó): vuelve al centro. Devolver: solo lo ya recibido. Cada paso mueve el inventario una sola vez.
+- Pendiente: Parte 3 (plantillas Abastecer sede), Parte 4 (inventario de sedes nuevas y permisos finos).
