@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { sb } from '../../lib/supabase';
 import { useEnVivo } from '../../lib/datos';
 
-export type Sede = { id: string; nombre: string; activa: boolean };
+export type Sede = { id: string; nombre: string; activa: boolean; tipo?: 'local' | 'centro' };
 export type SedeSel = string | 'todas';
 
 /** Permisos de quien está en Administración: CEO (todo) o admin de ciertas sedes. El servidor lo valida igual. */
@@ -18,11 +18,11 @@ export function usePermisos(perfil: string): Permisos {
   return p;
 }
 
-/** Lista de sedes (activas e inactivas) en vivo */
+/** Lista de sedes y centros de producción (activos e inactivos) en vivo. tipo = 'centro' para los centros. */
 export function useSedes() {
   const [sedes, setSedes] = useState<Sede[]>([]);
   const cargar = useCallback(async () => {
-    const { data } = await sb.from('sedes').select('id, nombre, activa').order('creada_en');
+    const { data } = await sb.from('sedes').select('id, nombre, activa, tipo').order('creada_en');
     setSedes(data ?? []);
   }, []);
   useEnVivo('admin-sedes', [], cargar);

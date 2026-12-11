@@ -5,8 +5,8 @@ import { randomUUID } from 'node:crypto';
 
 const dirMig = new URL('../supabase/migrations/', import.meta.url);
 
-// carta: true carga también la carta real (por defecto las pruebas usan el catálogo de ejemplo)
-export async function nuevaBase({ carta = false } = {}) {
+// carta: true carga también la carta real; centro: true separa el Centro de Producción Nariño (por defecto, como antes)
+export async function nuevaBase({ carta = false, centro = false } = {}) {
   const db = new PGlite();
   await db.exec(`
     create role authenticated; create role anon;
@@ -23,7 +23,7 @@ export async function nuevaBase({ carta = false } = {}) {
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   `);
-  for (const f of readdirSync(dirMig).filter((f) => f.endsWith('.sql') && (carta || !f.includes('_carta_real'))).sort()) {
+  for (const f of readdirSync(dirMig).filter((f) => f.endsWith('.sql') && (carta || !f.includes('_carta_real')) && (centro || !f.includes('_centro_datos'))).sort()) {
     try {
       await db.exec(readFileSync(new URL(f, dirMig), 'utf8'));
     } catch (e) {

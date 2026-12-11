@@ -17,7 +17,6 @@ import { CajaAdmin } from './CajaAdmin';
 import { Domicilios } from './Domicilios';
 import { TiendaAdmin } from './TiendaAdmin';
 import { Actividad } from './Actividad';
-import { Cedes } from './Cedes';
 import { Recetario } from '../../componentes/Recetario';
 
 type Seccion = 'inicio' | 'equipo' | 'tareas' | 'stock' | 'compras' | 'caja' | 'sedes' | 'reglas' | 'catalogo' | 'proveedores' | 'analisis' | 'domicilios' | 'tienda' | 'actividad' | 'cedes' | 'recetario';
@@ -25,7 +24,7 @@ type Seccion = 'inicio' | 'equipo' | 'tareas' | 'stock' | 'compras' | 'caja' | '
 const GRUPOS: { titulo: string; items: [Seccion, string, string][] }[] = [
   { titulo: 'Hoy', items: [['inicio', '🏠', 'Inicio'], ['actividad', '📰', 'Actividad']] },
   { titulo: 'Operación', items: [['caja', '💵', 'Caja'], ['domicilios', '🛵', 'Domicilios'], ['tareas', '☑', 'Tareas']] },
-  { titulo: 'Inventario', items: [['stock', '📦', 'Inventario'], ['cedes', '🏭', 'Sede Central'], ['recetario', '📖', 'Recetario'], ['reglas', '⚠', 'Stock bajo'], ['compras', '🛒', 'Compras'], ['proveedores', '🚚', 'Proveedores']] },
+  { titulo: 'Inventario', items: [['stock', '📦', 'Inventario'], ['recetario', '📖', 'Recetario'], ['reglas', '⚠', 'Stock bajo'], ['compras', '🛒', 'Compras'], ['proveedores', '🚚', 'Proveedores']] },
   { titulo: 'Ventas', items: [['catalogo', '🍕', 'Catálogo'], ['tienda', '🌐', 'Tienda online'], ['analisis', '📊', 'Análisis']] },
   { titulo: 'Configuración', items: [['equipo', '👥', 'Equipo'], ['sedes', '🏪', 'Sedes']] },
 ];
@@ -36,7 +35,8 @@ export function Admin({ perfil }: { perfil: string }) {
   const [menu, setMenu] = useState(false);
   useCapa(menu, () => setMenu(false));   // atrás cierra el menú del celular
   const [sede, setSede] = useState<SedeSel>(() => localStorage.getItem('mp.admin.sede') ?? 'todas');
-  const { sedes } = useSedes();
+  const { sedes: todas } = useSedes();
+  const sedes = todas.filter((s) => s.tipo !== 'centro');   // el selector y las pantallas de venta: solo locales
   const abrir = (s: Seccion) => { setSeccion(s); sessionStorage.setItem('mp.admin.seccion', s); window.scrollTo(0, 0); };
   // Desde el menú del celular: primero se cierra el menú (su paso en el historial) y después se abre la sección,
   // para que el botón "Atrás" siga funcionando a la primera.
@@ -89,10 +89,9 @@ export function Admin({ perfil }: { perfil: string }) {
       </div>
 
       {seccion === 'inicio' && <Inicio {...props} ir={ir} />}
-      {seccion === 'equipo' && <Equipo {...props} permisos={permisos} />}
+      {seccion === 'equipo' && <Equipo {...props} sedes={todas} permisos={permisos} />}
       {seccion === 'tareas' && <Checklists {...props} />}
       {seccion === 'stock' && <InventarioAdmin {...props} />}
-      {seccion === 'cedes' && <Cedes {...props} permisos={permisos} />}
       {seccion === 'recetario' && <div className="pila"><Titulo sub="Cómo se preparan las salsas y carnes de la casa. La app calcula las cantidades.">Recetario</Titulo><Recetario editar /></div>}
       {seccion === 'compras' && <Compras {...props} />}
       {seccion === 'caja' && <CajaAdmin {...props} />}
@@ -103,7 +102,7 @@ export function Admin({ perfil }: { perfil: string }) {
       {seccion === 'proveedores' && <Proveedores {...props} />}
       {seccion === 'analisis' && <Analisis {...props} />}
       {seccion === 'actividad' && <Actividad {...props} />}
-      {seccion === 'sedes' && <Sedes {...props} permisos={permisos} />}
+      {(seccion === 'sedes' || seccion === 'cedes') && <Sedes {...props} permisos={permisos} centros={seccion === 'cedes'} />}
     </main>
     </div>
   );

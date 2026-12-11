@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { nuevaBase, op } from './base.mjs';
 
-async function preparar() {
-  const b = await nuevaBase();
+async function preparar(opciones) {
+  const b = await nuevaBase(opciones);
   const S = b.principal;
   const u = {
     admin:   await b.usuario('Admin',   [[S, 'admin']]),
@@ -1187,84 +1187,94 @@ test('Rendimiento del catálogo: ventas reales por producto y canal; canceladas 
   assert.equal(c2.costo, cant * 1000);
 });
 
-test('CeDe · permisos: admin de sede ve solo su CeDe, no mueve el de otra sede; CEO crea, vincula y envía; la historia se conserva', async () => {
-  const { b, S, u } = await preparar();
+test('Centros de producción · lugar propio con su inventario; la sede del mismo edificio coge directo; despacho a El Refugio; permisos', async () => {
+  const { b, S, u } = await preparar({ centro: true });
   const R = b.sedes['El Refugio'];
+  const C = (await b.uno(`select id from sedes where tipo = 'centro'`)).id;
+  const cede = (await b.uno(`select id from cedes where sede_id = $1`, [C])).id;
   const ceo = await b.usuario('Ceo', [[S, 'ceo']]);
+  const resp = await b.usuario('Responsable', [[S, 'admin']]);
   const adminR = await b.usuario('AdminRefugio', [[R, 'admin']]);
+  const tortero = await b.usuario('TortasCentro', [[C, 'tortas']]);
   const torta = await b.insumo('torta_grande');
-  const cede = (await b.uno(`select id from cedes where sede_id = $1`, [S])).id;
-  assert.equal((await b.uno(`select count(*)::int n from sedes where cede_id = $1`, [cede])).n, 2, 'Principal y El Refugio vinculadas');
+  const fis = async (sede, ubic) => Number((await b.saldo(sede, ubic, 'torta_grande'))?.fisico ?? 0);
 
-  // Saldo conocido en el CeDe
-  await b.como(u.admin);
-  await b.rpc('ajustar_stock', { p_op: op(), p_sede: S, p_ubicacion: 'tortas', p_insumo: torta, p_nuevo: 30, p_motivo: 'Conteo' });
-  const antesR = (await b.saldo(R, 'tortas', 'torta_grande'))?.fisico ?? 0;
+  // Es un lugar aparte: no se vende, abastece Principal y El Refugio, y lo de Principal pasó al centro sin perder nada
+  assert.ok(!(await b.q(`select nombre from tienda_sedes()`)).some((x) => /Centro/.test(x.nombre)));
+  assert.deepEqual((await b.q(`select sede_id from cede_sedes where cede_id = $1`, [cede])).map((x) => x.sede_id).sort(), [S, R].sort());
+  assert.equal(await fis(S, 'tortas'), 0, 'Principal ya no guarda tortas: están en el centro');
+  assert.equal(Number((await b.uno(`select coalesce(sum(cantidad), 0) s from movimientos_stock where ref_tipo = 'apertura_centro'`)).s), 0, 'apertura: sale y entra lo mismo');
 
-  // 2 · Admin de la productora envía 10 tortas a El Refugio
+  // El equipo de Tortas registra en el centro
+  await b.como(tortero);
+  const antes = await fis(C, 'tortas');
+  await b.rpc('registrar_tortas', { p_op: op(), p_sede: C, p_monjes_recibidos: 0, p_monjes_usados: 0, p_grandes: 30, p_pequenas: 0 });
+  assert.equal(await fis(C, 'tortas'), antes + 30);
+
+  // Armado de la Sede Principal (mismo edificio) ve y coge las tortas del centro: una sola vez, queda como despacho recibido
+  await b.como(u.armado);
+  assert.equal(Number((await b.q(`select * from saldos_area($1, '{tortas}')`, [S])).find((x) => x.insumo_id === torta).fisico), antes + 30);
+  const armadoAntes = await fis(S, 'armado');
+  await cogerTortas(b, S, 'torta_grande', 5);
+  assert.equal(await fis(C, 'tortas'), antes + 25);
+  assert.equal(await fis(S, 'armado'), armadoAntes + 5);
+  assert.ok((await b.q(`select motivo from envios_cede where sede_destino = $1`, [S])).some((x) => /Armado/.test(x.motivo)));
+
+  // CEO nombra responsable: queda administrando el centro (y nada más nuevo)
+  await b.como(ceo);
+  await b.rpc('cede_guardar', { p_id: cede, p_nombre: 'Centro de Producción Nariño', p_ubicacion: null, p_sede_fisica: S,
+    p_responsable: resp, p_sedes: [S, R], p_activo: true });
+  assert.equal((await b.uno(`select count(*)::int n from accesos_sede where perfil_id = $1 and rol = 'admin'`, [resp])).n, 2, 'Principal (ya tenía) + el centro');
+
+  // Despacho a El Refugio: baja en el centro, sube en El Refugio; a la sede del mismo edificio no se despacha
+  await b.como(resp);
+  const antesR = await fis(R, 'tortas');
   const envio = await b.rpc('cede_enviar', { p_op: op(), p_cede: cede, p_sede: R, p_origen: 'tortas', p_destino: 'tortas',
     p_items: JSON.stringify([{ insumo_id: torta, cantidad: 10 }]) });
-  assert.equal((await b.saldo(S, 'tortas', 'torta_grande')).fisico, 20);
-  assert.equal((await b.saldo(R, 'tortas', 'torta_grande')).fisico, antesR + 10);
+  assert.equal(await fis(C, 'tortas'), antes + 15);
+  assert.equal(await fis(R, 'tortas'), antesR + 10);
+  await assert.rejects(b.rpc('cede_enviar', { p_op: op(), p_cede: cede, p_sede: S, p_origen: 'tortas', p_destino: 'tortas',
+    p_items: JSON.stringify([{ insumo_id: torta, cantidad: 1 }]) }), /comparte edificio/);
 
-  // 1 · Admin de El Refugio: ve su CeDe (inventario, envíos), pero no mueve ni ajusta el inventario central
+  // Admin de El Refugio: ve el centro que la abastece, no lo mueve ni lo edita
   await b.como(adminR);
   const mias = await b.q(`select * from mis_cedes()`);
   assert.equal(mias.length, 1);
   assert.equal(mias[0].puede_mover, false);
-  assert.ok((await b.q(`select * from cede_inventario($1)`, [cede])).some((x) => x.insumo_id === torta && Number(x.fisico) === 20));
-  assert.equal((await b.q(`select * from cede_envios($1, now() - interval '1 day')`, [cede])).length, 1);
-  assert.ok((await b.q(`select * from cede_consumos($1, now() - interval '1 day')`, [cede])).every((x) => x.sede_id === R), 'solo consumos de su sede');
-  // 3 · No puede modificar el CeDe ni otra sede
+  assert.ok((await b.q(`select * from cede_inventario($1)`, [cede])).some((x) => x.insumo_id === torta && Number(x.fisico) === antes + 15));
   await assert.rejects(b.rpc('cede_enviar', { p_op: op(), p_cede: cede, p_sede: R, p_origen: 'tortas', p_destino: 'tortas',
-    p_items: JSON.stringify([{ insumo_id: torta, cantidad: 1 }]) }), /Solo el administrador de la sede productora/);
-  await assert.rejects(b.rpc('ajustar_stock', { p_op: op(), p_sede: S, p_ubicacion: 'tortas', p_insumo: torta, p_nuevo: 99, p_motivo: 'Intento' }), /Solo el administrador de esta sede/);
-  await assert.rejects(b.rpc('cede_guardar', { p_id: null, p_nombre: 'Otro', p_sede: R }), /Solo el CEO/);
-  await assert.rejects(b.rpc('cede_vincular', { p_sede: R, p_cede: null }), /Solo el CEO/);
-  // Sí ajusta lo de su propia sede
-  await b.rpc('ajustar_stock', { p_op: op(), p_sede: R, p_ubicacion: 'tortas', p_insumo: torta, p_nuevo: antesR + 10, p_motivo: 'Conteo' });
+    p_items: JSON.stringify([{ insumo_id: torta, cantidad: 1 }]) }), /Solo el responsable del centro/);
+  await assert.rejects(b.rpc('cede_guardar', { p_id: null, p_nombre: 'Otro', p_ubicacion: null, p_sede_fisica: null,
+    p_responsable: null, p_sedes: [], p_activo: true }), /Solo el CEO/);
 
-  // 4/5 · CEO: crea un CeDe nuevo con una sede nueva, la vincula, ve todo
-  await b.como(ceo);
-  const norte = (await b.uno(`insert into sedes (nombre) values ('Sede Norte') returning id`)).id;
-  const cede2 = await b.rpc('cede_guardar', { p_id: null, p_nombre: 'CeDe Norte', p_sede: norte });
-  assert.equal((await b.uno(`select cede_id from sedes where id = $1`, [norte])).cede_id, cede2);
-  await assert.rejects(b.rpc('cede_vincular', { p_sede: norte, p_cede: null }), /no se puede desvincular/);
-  await b.rpc('cede_guardar', { p_id: cede2, p_nombre: 'CeDe del Norte', p_sede: norte, p_notas: 'Nuevo' });
-  assert.equal((await b.q(`select * from mis_cedes()`)).length, 2);
-  // El Refugio pasa al CeDe nuevo y vuelve
-  await b.rpc('cede_vincular', { p_sede: R, p_cede: cede2 });
-  await b.como(adminR);
-  assert.deepEqual((await b.q(`select nombre from mis_cedes()`)).map((x) => x.nombre), ['CeDe del Norte']);
-  await b.como(ceo);
-  await b.rpc('cede_vincular', { p_sede: R, p_cede: cede });
-
-  // 7 · Error en el envío: devolución registrada; nada se borra y no se devuelve dos veces
+  // Devolución: vuelve al centro, sin duplicar
+  await b.como(resp);
   const opD = op();
   await b.rpc('cede_devolver', { p_op: opD, p_envio: envio.envio_id, p_motivo: 'Se envió de más' });
-  await b.rpc('cede_devolver', { p_op: opD, p_envio: envio.envio_id, p_motivo: 'Se envió de más' }); // reintento: no duplica
-  await assert.rejects(b.rpc('cede_devolver', { p_op: op(), p_envio: envio.envio_id, p_motivo: 'Otra vez' }), /ya se devolvió/);
-  assert.equal((await b.saldo(S, 'tortas', 'torta_grande')).fisico, 30);
-  assert.equal((await b.saldo(R, 'tortas', 'torta_grande')).fisico, antesR);
-  const env = await b.q(`select tipo from envios_cede order by creado_en`);
-  assert.deepEqual(env.map((x) => x.tipo), ['envio', 'devolucion']);
-  assert.equal((await b.uno(`select count(*)::int n from movimientos_stock where ref_tipo = 'envio_cede'`)).n, 4);
+  await b.rpc('cede_devolver', { p_op: opD, p_envio: envio.envio_id, p_motivo: 'Se envió de más' });
+  assert.equal(await fis(C, 'tortas'), antes + 25);
+  assert.equal(await fis(R, 'tortas'), antesR);
+
+  // CEO: crea otro centro (lugar propio, inventario vacío) y cambia a quién abastece
+  await b.como(ceo);
+  const c2 = await b.rpc('cede_guardar', { p_id: null, p_nombre: 'Centro Norte', p_ubicacion: 'Bodega del norte', p_sede_fisica: null,
+    p_responsable: null, p_sedes: [R], p_activo: true });
+  const C2 = (await b.uno(`select sede_id from cedes where id = $1`, [c2])).sede_id;
+  assert.equal((await b.uno(`select tipo from sedes where id = $1`, [C2])).tipo, 'centro');
+  assert.equal((await b.uno(`select count(*)::int n from ubicaciones_stock where sede_id = $1`, [C2])).n, 3);
+  assert.equal((await b.uno(`select count(*)::int n from saldos_stock where sede_id = $1 and fisico <> 0`, [C2])).n, 0);
+  await b.rpc('cede_guardar', { p_id: cede, p_nombre: 'Centro de Producción Nariño', p_ubicacion: null, p_sede_fisica: S,
+    p_responsable: resp, p_sedes: [S], p_activo: true });
+  await b.como(adminR);
+  assert.deepEqual((await b.q(`select nombre from mis_cedes()`)).map((x) => x.nombre), ['Centro Norte'], 'El Refugio ahora recibe del Centro Norte');
+
+  // Historia y nadie escribe directo
+  await b.como(ceo);
   const hist = (await b.q(`select accion from cede_historial($1)`, [cede])).map((x) => x.accion);
-  for (const a of ['cede_envio', 'cede_devolucion', 'cede_vincular', 'ajuste_stock']) assert.ok(hist.includes(a), a);
-  // Nadie escribe directo en las tablas
+  for (const a of ['cede_envio', 'cede_devolucion', 'cede_editar']) assert.ok(hist.includes(a), a);
   await b.q(`set role authenticated`);
-  await assert.rejects(b.q(`delete from envios_cede`), /permission denied/);
+  await assert.rejects(b.q(`delete from cede_sedes`), /permission denied/);
   await b.q(`reset role`);
-
-  // 6 · Las pantallas ven el cambio: movimientos y envíos del CeDe
-  const movs = await b.q(`select tipo from cede_movimientos($1, now() - interval '1 day')`, [cede]);
-  assert.ok(movs.some((m) => m.tipo === 'traslado_salida'));
-  assert.ok((await b.q(`select * from cede_envios($1, now() - interval '1 day')`, [cede])).find((x) => x.tipo === 'envio').devuelto);
-
-  // 8 · Producción operativa sigue igual: Armado coge tortas en su sede
-  await b.como(u.armado);
-  await cogerTortas(b, S, 'torta_grande', 5);
-  assert.equal((await b.saldo(S, 'tortas', 'torta_grande')).fisico, 25);
 });
 
 test('Recetario: vienen las 11 recetas; Producción solo lee; Administración crea y edita con historial', async () => {

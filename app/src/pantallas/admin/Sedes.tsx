@@ -1,16 +1,31 @@
 import { useState } from 'react';
 import { rpc, sb } from '../../lib/supabase';
 import { Ventana } from '../../componentes/Piezas';
+import { Cedes } from './Cedes';
 import { guardar, q, Titulo, UBICACIONES, useAviso, useConsulta, type Permisos, type Sede, type SedeSel } from './comun';
 
-export function Sedes({ sedes, permisos }: { sede: SedeSel; sedes: Sede[]; permisos: Permisos }) {
+export function Sedes({ sede, sedes, permisos, centros }: { sede: SedeSel; sedes: Sede[]; permisos: Permisos; centros?: boolean }) {
+  const [pestana, setPestana] = useState<'sedes' | 'centros'>(centros ? 'centros' : 'sedes');
+  return (
+    <div className="pila">
+      <div className="pestanas" role="tablist">
+        {([['sedes', '🏪 Sedes'], ['centros', '🏭 Centros de producción']] as const).map(([k, t]) => (
+          <button key={k} role="tab" aria-selected={pestana === k} className={pestana === k ? 'activa' : ''} onClick={() => setPestana(k)}>{t}</button>
+        ))}
+      </div>
+      {pestana === 'sedes' ? <ListaSedes sedes={sedes} permisos={permisos} /> : <Cedes sede={sede} sedes={sedes} permisos={permisos} />}
+    </div>
+  );
+}
+
+function ListaSedes({ sedes, permisos }: { sedes: Sede[]; permisos: Permisos }) {
   const ceo = permisos.esCeo;
   const [nueva, setNueva] = useState(false);
   const [abierta, setAbierta] = useState<string | null>(null);
   return (
     <div className="pila">
       <Titulo accion={ceo && <button className="btn btn-principal" onClick={() => setNueva(true)}>＋ Nueva sede</button>}
-        sub="Cada sede tiene sus propias mesas, estaciones, inventario, precios, equipo y mínimos.">Sedes</Titulo>
+        sub="Los locales donde se vende. Cada sede tiene sus propias mesas, inventario, precios, equipo y mínimos.">Sedes</Titulo>
       {!ceo && <div className="aviso">Ves solo tus sedes. Crear, renombrar o desactivar sedes lo hace el Administrador CEO.</div>}
       {sedes.map((s) => (
         <div key={s.id} className="tarjeta">

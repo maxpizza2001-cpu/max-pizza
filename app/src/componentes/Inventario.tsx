@@ -13,15 +13,10 @@ export function useSaldos(sede: string, ubicaciones: string[]) {
   const [saldos, setSaldos] = useState<Saldo[]>([]);
   const clave = ubicaciones.join(',');
   const cargar = useCallback(async () => {
-    const [{ data: s }, { data: r }] = await Promise.all([
-      sb.from('v_saldos').select('ubicacion, insumo_id, insumo_codigo, insumo, unidad, categoria, fisico, reservado, disponible')
-        .eq('sede_id', sede).in('ubicacion', ubicaciones).order('insumo'),
-      sb.from('reglas_stock').select('insumo_id, minimo, activa, ubicaciones_stock!inner(codigo)').eq('sede_id', sede).eq('activa', true)
-        .in('ubicaciones_stock.codigo', ubicaciones),
-    ]);
-    setSaldos((s ?? []).map((x: any) => {
-      const regla = (r ?? []).find((y: any) => y.insumo_id === x.insumo_id && y.ubicaciones_stock.codigo === x.ubicacion);
-      const minimo = regla ? Number(regla.minimo) : null;
+    // saldos_area trae también Producción y Tortas del centro de producción cuando está en el mismo edificio
+    const { data: s } = await sb.rpc('saldos_area', { p_sede: sede, p_ubicaciones: ubicaciones });
+    setSaldos(((s as any[]) ?? []).map((x: any) => {
+      const minimo = x.minimo == null ? null : Number(x.minimo);
       return { ...x, fisico: +x.fisico, reservado: +x.reservado, disponible: +x.disponible, minimo,
         bajo: minimo != null && +x.disponible <= minimo };
     }));
@@ -30,6 +25,12 @@ export function useSaldos(sede: string, ubicaciones: string[]) {
     { tabla: 'saldos_stock', filtro: `sede_id=eq.${sede}` }, { tabla: 'reglas_stock', filtro: `sede_id=eq.${sede}` },
   ], cargar);
   useEffect(() => { cargar(); }, [cargar]);
+  // Lo del centro de producción (otra "sede" por dentro) no llega en vivo con el filtro de arriba: se repasa cada 20 s
+  useEffect(() => {
+    if (!ubicaciones.some((u) => u === 'produccion' || u === 'tortas')) return;
+    const t = setInterval(cargar, 20000);
+    return () => clearInterval(t);
+  }, [cargar, clave]);
   const de = (ubicacion: string, codigo: string) => saldos.find((x) => x.ubicacion === ubicacion && x.insumo_codigo === codigo);
   return { saldos, de, recargar: cargar };
 }
