@@ -1287,6 +1287,23 @@ test('Centros de producción · lugar propio con su inventario; la sede del mism
   await b.como(adminR);
   assert.deepEqual((await b.q(`select nombre from mis_cedes()`)).map((x) => x.nombre), ['Centro Norte'], 'El Refugio ahora recibe del Centro Norte');
 
+  // Plantillas: el responsable guarda "Refugio – viernes"; cargarla no mueve nada; El Refugio no la edita
+  await b.como(ceo);
+  await b.rpc('cede_guardar', { p_id: cede, p_nombre: 'Centro de Producción Nariño', p_ubicacion: null, p_sede_fisica: S,
+    p_responsable: resp, p_sedes: [S, R], p_activo: true });
+  await b.como(resp);
+  const antesPl = await fis(C, 'tortas');
+  const pl = await b.rpc('plantilla_guardar', { p_id: null, p_cede: cede, p_sede: R, p_nombre: 'Refugio – viernes', p_origen: 'tortas',
+    p_destino: 'tortas', p_items: JSON.stringify([{ insumo_id: torta, cantidad: 6 }, { insumo_id: torta, cantidad: 0 }]) });
+  assert.deepEqual((await b.uno(`select items from plantillas_abasto where id = $1`, [pl])).items.map((x) => Number(x.cantidad)), [6]);
+  assert.equal(await fis(C, 'tortas'), antesPl, 'guardar plantilla no mueve inventario');
+  await b.rpc('plantilla_guardar', { p_id: pl, p_cede: cede, p_sede: R, p_nombre: 'Refugio – viernes', p_origen: 'tortas',
+    p_destino: 'tortas', p_items: JSON.stringify([{ insumo_id: torta, cantidad: 8 }]) });
+  await b.como(adminR);
+  assert.equal((await b.q(`select * from plantillas_abasto`)).length, 1, 'El Refugio ve la plantilla de su centro');
+  await assert.rejects(b.rpc('plantilla_guardar', { p_id: pl, p_cede: cede, p_sede: R, p_nombre: 'x', p_origen: 'tortas',
+    p_destino: 'tortas', p_items: '[]' }), /Solo el responsable/);
+
   // Historia y nadie escribe directo
   await b.como(ceo);
   const hist = (await b.q(`select accion from cede_historial($1)`, [cede])).map((x) => x.accion);

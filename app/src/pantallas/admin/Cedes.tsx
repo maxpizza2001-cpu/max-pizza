@@ -29,6 +29,7 @@ export function Cedes({ sede, sedes, permisos }: { sede: SedeSel; sedes: Sede[];
   const [vista, setVista] = useState<Vista>('inventario');
   const [editar, setEditar] = useState<Cede | 'nuevo' | null>(null);
   const [enviar, setEnviar] = useState(false);
+  const [abastecer, setAbastecer] = useState(false);
   // Si arriba se escogió una sede, se abre el centro que la abastece
   const lista = cedes ?? [];
   const porSede = sede !== 'todas' ? lista.find((c) => c.sedes.some((s) => s.id === sede)) : undefined;
@@ -60,6 +61,7 @@ export function Cedes({ sede, sedes, permisos }: { sede: SedeSel; sedes: Sede[];
               </div>
               <div className="fila" style={{ gap: 8, flexWrap: 'wrap' }}>
                 {c.puede_mover && c.activo && c.sedes.some((s) => !s.mismo_lugar) && <button className="btn btn-principal" onClick={() => setEnviar(true)}>+ Nuevo despacho</button>}
+                {c.activo && c.sedes.some((s) => !s.mismo_lugar) && <button className="btn btn-suave" onClick={() => setAbastecer(true)}>📋 Abastecer sede</button>}
                 {permisos.esCeo && <button className="btn btn-suave" onClick={() => setEditar(c)}>Editar centro</button>}
               </div>
             </div>
@@ -75,6 +77,7 @@ export function Cedes({ sede, sedes, permisos }: { sede: SedeSel; sedes: Sede[];
           {vista === 'movimientos' && <Movimientos c={c} />}
           {vista === 'historial' && <Historial c={c} />}
           {enviar && <Enviar c={c} onCerrar={() => setEnviar(false)} />}
+          {abastecer && <Abastecer c={c} onCerrar={() => setAbastecer(false)} />}
         </>
       )}
       {editar && <EditarCede c={editar === 'nuevo' ? null : editar} sedes={sedes} onCerrar={() => { setEditar(null); recargar(); }} />}
@@ -265,19 +268,39 @@ function Historial({ c }: { c: Cede }) {
   );
 }
 
-function Enviar({ c, onCerrar }: { c: Cede; onCerrar: () => void }) {
+type Plantilla = { id: string; sede_id: string; nombre: string; ubic_origen: string; ubic_destino: string; items: { insumo_id: string; cantidad: number }[] };
+
+/** Nuevo despacho. Con "inicial" llega cargado desde una plantilla; con "plantilla" guarda la plantilla en vez de despachar. */
+function Enviar({ c, onCerrar, inicial, plantilla }: { c: Cede; onCerrar: () => void; inicial?: Plantilla; plantilla?: { id: string | null; nombre: string } }) {
   const aviso = useAviso();
   const destinos = c.sedes.filter((s) => !s.mismo_lugar);
-  const [sedeD, setSedeD] = useState(destinos[0]?.id ?? '');
-  const [origen, setOrigen] = useState('tortas');
-  const [destino, setDestino] = useState('tortas');
+  const [sedeD, setSedeD] = useState(inicial?.sede_id ?? destinos[0]?.id ?? '');
+  const [origen, setOrigen] = useState(inicial?.ubic_origen ?? 'tortas');
+  const [destino, setDestino] = useState(inicial?.ubic_destino ?? 'tortas');
   const [cants, setCants] = useState<Record<string, string>>({});
+  const [nombreP, setNombreP] = useState(plantilla?.nombre ?? '');
+  const [cargado, setCargado] = useState(false);
   const [revisar, setRevisar] = useState(false);
   const [op] = useState(nuevaOperacion);
   const { datos } = useConsulta('cede-inv', () => rpc<any[]>('cede_inventario', { p_cede: c.id }), [c.id], ['saldos_stock']);
-  const disponibles = (datos ?? []).filter((x) => x.ubicacion === origen && n(x.disponible) > 0);
+  // Las cantidades de la plantilla se pasan a kilos/litros cuando llega el inventario (para saber la unidad)
+  if (inicial && datos && !cargado) {
+    setCargado(true);
+    setCants(Object.fromEntries(inicial.items.map((it) => {
+      const u = datos.find((x) => x.insumo_id === it.insumo_id)?.unidad ?? 'und';
+      return [it.insumo_id, String(n(it.cantidad) / factor(u))];
+    })));
+  }
+  const disponibles = (datos ?? []).filter((x) => x.ubicacion === origen && (plantilla || n(x.disponible) > 0 || cants[x.insumo_id]));
   const items = disponibles.map((x) => ({ x, v: Number((cants[x.insumo_id] ?? '').replace(',', '.')) })).filter((i) => i.v > 0);
-  const pasado = items.find((i) => i.v * factor(i.x.unidad) > n(i.x.disponible));
+  const pasado = plantilla ? undefined : items.find((i) => i.v * factor(i.x.unidad) > n(i.x.disponible));
+  const guardarPlantilla = async () => {
+    try {
+      await rpc('plantilla_guardar', { p_id: plantilla?.id ?? null, p_cede: c.id, p_sede: sedeD, p_nombre: nombreP.trim(), p_origen: origen, p_destino: destino,
+        p_items: items.map((i) => ({ insumo_id: i.x.insumo_id, cantidad: i.v * factor(i.x.unidad) })) });
+      window.dispatchEvent(new Event('mp:cambio')); onCerrar();
+    } catch (e) { aviso.error(e); }
+  };
   const ok = async () => {
     try {
       await rpc('cede_enviar', { p_op: op, p_cede: c.id, p_sede: sedeD, p_origen: origen, p_destino: destino,
@@ -287,9 +310,10 @@ function Enviar({ c, onCerrar }: { c: Cede; onCerrar: () => void }) {
   };
   const nombreSede = destinos.find((s) => s.id === sedeD)?.nombre ?? '';
   return (
-    <Ventana titulo="Nuevo despacho" onCerrar={onCerrar} ancho={620}>
+    <Ventana titulo={plantilla ? (plantilla.id ? 'Editar plantilla' : 'Nueva plantilla') : inicial ? `Abastecer · ${inicial.nombre}` : 'Nuevo despacho'} onCerrar={onCerrar} ancho={620}>
       {!revisar ? (
         <div className="pila">
+          {plantilla && <div className="campo"><label>Nombre de la plantilla</label><input autoFocus value={nombreP} onChange={(e) => setNombreP(e.target.value)} placeholder="Ej: Refugio – viernes" /></div>}
           <div className="fila" style={{ gap: 10, flexWrap: 'wrap' }}>
             <div className="campo" style={{ flex: 1 }}><label>Para</label>
               <select value={sedeD} onChange={(e) => setSedeD(e.target.value)}>{destinos.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select></div>
@@ -308,7 +332,9 @@ function Enviar({ c, onCerrar }: { c: Cede; onCerrar: () => void }) {
           ))}
           {pasado && <div className="error">No alcanza: de {pasado.x.insumo} hay {cant(n(pasado.x.disponible), pasado.x.unidad)}.</div>}
           {aviso.vista}
-          <button className="btn btn-principal btn-ancho" disabled={!sedeD || !items.length || !!pasado} onClick={() => setRevisar(true)}>Revisar despacho</button>
+          {plantilla
+            ? <button className="btn btn-principal btn-ancho" disabled={!sedeD || !items.length || nombreP.trim().length < 2} onClick={guardarPlantilla}>Guardar plantilla</button>
+            : <button className="btn btn-principal btn-ancho" disabled={!sedeD || !items.length || !!pasado} onClick={() => setRevisar(true)}>Revisar despacho</button>}
         </div>
       ) : (
         <div className="pila">
@@ -428,6 +454,39 @@ function Recibir({ e, onCerrar }: { e: any; onCerrar: () => void }) {
         {aviso.vista}
         <button className="btn btn-principal btn-ancho" disabled={!!malo || (falta && nota.trim().length < 3)} onClick={ok}>
           {falta ? 'Confirmar recepción (llegó menos)' : 'Confirmar recepción completa'}</button>
+      </div>
+    </Ventana>
+  );
+}
+
+/** Abastecer sede: escoger una plantilla, cargarla en un despacho, revisar y confirmar. También crear y editar plantillas. */
+function Abastecer({ c, onCerrar }: { c: Cede; onCerrar: () => void }) {
+  const destinos = c.sedes.filter((s) => !s.mismo_lugar);
+  const [sedeD, setSedeD] = useState(destinos[0]?.id ?? '');
+  const { datos } = useConsulta('plantillas', async () => (await sb.from('plantillas_abasto').select('*').eq('cede_id', c.id).eq('activa', true).order('nombre')).data ?? [],
+    [c.id], ['plantillas_abasto']);
+  const [cargar, setCargar] = useState<Plantilla | null>(null);
+  const [editar, setEditar] = useState<{ p: Plantilla | null } | null>(null);
+  const lista = (datos ?? []).filter((p: any) => p.sede_id === sedeD) as Plantilla[];
+  if (cargar) return <Enviar c={c} inicial={cargar} onCerrar={onCerrar} />;
+  if (editar) return <Enviar c={c} inicial={editar.p ?? undefined} plantilla={{ id: editar.p?.id ?? null, nombre: editar.p?.nombre ?? '' }} onCerrar={() => setEditar(null)} />;
+  return (
+    <Ventana titulo="Abastecer sede" onCerrar={onCerrar}>
+      <div className="pila">
+        <div className="campo"><label>Sede</label>
+          <select value={sedeD} onChange={(e) => setSedeD(e.target.value)}>{destinos.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select></div>
+        {!lista.length && <div className="texto-sec">Esta sede todavía no tiene plantillas. Crea una con lo que se le manda normalmente.</div>}
+        {lista.map((p) => (
+          <div key={p.id} className="tarjeta fila entre" style={{ gap: 10, flexWrap: 'wrap' }}>
+            <div><b>📋 {p.nombre}</b><div className="texto-sec">{p.items.length} {p.items.length === 1 ? 'producto' : 'productos'} · {UBICACIONES[p.ubic_origen] ?? p.ubic_origen}</div></div>
+            <div className="fila" style={{ gap: 6 }}>
+              {c.puede_mover && <button className="btn btn-suave" onClick={() => setEditar({ p })}>Editar</button>}
+              {c.puede_mover && <button className="btn btn-principal" onClick={() => setCargar(p)}>Cargar y revisar</button>}
+            </div>
+          </div>
+        ))}
+        {c.puede_mover && <button className="btn btn-suave btn-ancho" onClick={() => setEditar({ p: null })}>+ Nueva plantilla</button>}
+        <div className="texto-sec" style={{ fontSize: 13 }}>Cargar una plantilla no mueve nada: puedes cambiar las cantidades y solo se despacha cuando confirmas.</div>
       </div>
     </Ventana>
   );
