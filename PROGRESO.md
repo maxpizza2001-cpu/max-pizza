@@ -586,3 +586,11 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 ## 2026-12-09 · El Refugio solo vende pizza · migración 036 ✅ aplicada
 - En El Refugio solo quedan las pizzas. Comidas rápidas, jugos y heladería solo en la Sede Principal (que además es la Sede Central que produce).
 - Si algún día El Refugio vende comida rápida: ponerle precio en Catálogo para esa sede.
+
+## 2026-12-10 · Centros de producción (Parte 1) · migraciones 037 y 038 ✅ aplicadas
+- Centro de Producción Nariño = lugar propio (sedes.tipo = centro) con su inventario (Producción, Tortas, Bodega). No sale en Mesero/Caja/tienda.
+- Lo de Producción y Tortas de la Sede Principal pasó al centro ("Apertura del centro"); reglas, equipo de Tortas/Insumos y tareas pendientes también.
+- Principal está en el mismo edificio (sede_fisica): Armado/Rápidas cogen directo del centro y queda como despacho recibido.
+- Administración: Sedes → pestaña Centros de producción (nombre, ubicación, responsable, sedes que abastece, activo). Varios centros ↔ varias sedes (cede_sedes).
+- Copia antes del cambio en el esquema privado `respaldo` (tablas r037_*).
+- Pendiente: Parte 2 (despacho con recepción en la sede), Parte 3 (plantillas Abastecer sede), Parte 4 (inventario de sedes nuevas y permisos finos). Hay una sede "sede x" (¿de prueba?).
