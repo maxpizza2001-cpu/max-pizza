@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { nuevaOperacion, rpc } from '../lib/supabase';
 import { cant } from '../lib/formato';
-import { pitar, useComandas } from '../lib/datos';
+import { useComandas } from '../lib/datos';
+import { AlarmaCocina } from '../componentes/AlarmaCocina';
 import { TarjetaComanda, Ventana } from '../componentes/Piezas';
 import { MisTareas } from '../componentes/MisTareas';
 import { MiTurno } from '../componentes/MiTurno';
@@ -29,14 +30,7 @@ export function Rapidas({ sede, perfil }: { sede: string; perfil: string }) {
 function Comandas({ sede }: { sede: string }) {
   const { comandas } = useComandas(sede, { estacion: 'rapidas', estados: ['nueva', 'en_preparacion'] });
   const [error, setError] = useState('');
-  const vistas = useRef<Set<string> | null>(null);
 
-  // Aviso breve cuando llega una comanda nueva
-  useEffect(() => {
-    const ids = new Set(comandas.map((c) => c.id));
-    if (vistas.current && [...ids].some((id) => !vistas.current!.has(id))) pitar();
-    vistas.current = ids;
-  }, [comandas]);
 
   async function cambiar(id: string, estado: string) {
     setError('');
@@ -45,6 +39,7 @@ function Comandas({ sede }: { sede: string }) {
 
   return (
     <>
+      <AlarmaCocina comandas={comandas} />
       {error && <div className="error">{error}</div>}
       {comandas.length === 0 && <div className="tarjeta texto-sec" style={{ textAlign: 'center', padding: 40, fontSize: 18 }}>Sin comandas pendientes 👌</div>}
       <div className="rejilla-comandas grande">

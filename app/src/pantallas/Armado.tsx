@@ -5,7 +5,8 @@ import { MisTareas, type Tarea } from '../componentes/MisTareas';
 import { MiTurno } from '../componentes/MiTurno';
 import { TarjetaSaldo, useSaldos } from '../componentes/Inventario';
 import { Traslado } from './Rapidas';
-import { pitar, useComandas } from '../lib/datos';
+import { useComandas } from '../lib/datos';
+import { AlarmaCocina } from '../componentes/AlarmaCocina';
 import { TarjetaComanda, Ventana } from '../componentes/Piezas';
 import type { Saldo } from '../componentes/Inventario';
 import { useAbrir } from '../lib/abrir';
@@ -18,7 +19,7 @@ export function Armado({ sede, perfil }: { sede: string; perfil: string }) {
   const { comandas: pedidos } = useComandas(sede, { estacion: 'armado', estados: ['nueva', 'en_preparacion'] });
   const [pestana, setPestana] = useState<Pestana>(() => 'ruedas');
   const [vistos, setVistos] = useState(0);
-  useEffect(() => { if (pedidos.length > vistos) { pitar(); setPestana('pedidos'); } setVistos(pedidos.length); }, [pedidos.length]);
+  useEffect(() => { if (pedidos.length > vistos) setPestana('pedidos'); setVistos(pedidos.length); }, [pedidos.length]);
   const [abrirComanda, listo] = useAbrir('comanda');
   const [abrirTarea] = useAbrir('tarea');
   useEffect(() => { if (abrirComanda) { setPestana('pedidos'); listo(); } }, [abrirComanda]);
@@ -46,6 +47,7 @@ export function Armado({ sede, perfil }: { sede: string; perfil: string }) {
 
   return (
     <main className="contenido pila" style={{ maxWidth: 640 }}>
+      <AlarmaCocina comandas={pedidos} />
       <h1>Armado de ruedas</h1>
       <div className="tortas-grid">
         <TarjetaTorta titulo="Tortas grandes" prod={de('tortas', 'torta_grande')} mias={grandes?.disponible ?? 0} />

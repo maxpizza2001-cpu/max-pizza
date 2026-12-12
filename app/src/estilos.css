@@ -583,3 +583,31 @@ main.contenido:not(.pila) { display: block; }
 /* Análisis · conclusiones */
 .conclusiones { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14.5px; }
 .cifras small { font-size: 12px; font-weight: 700; }
+
+/* ───────── Alarma de cocina (pedido nuevo) ───────── */
+.alarma-cocina {
+  position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center;
+  padding: 20px; animation: alarma-parpadeo .8s steps(1) infinite;
+}
+@keyframes alarma-parpadeo { 0% { background: rgba(217, 70, 59, .92); } 50% { background: rgba(227, 162, 26, .92); } }
+.alarma-caja {
+  background: var(--blanco); color: var(--negro); border-radius: 24px; padding: 28px; width: min(640px, 100%);
+  max-height: 90vh; overflow: auto; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); text-align: center;
+}
+.alarma-titulo { font-family: Montserrat, sans-serif; font-weight: 800; font-size: clamp(28px, 6vw, 44px); color: var(--rojo); }
+.alarma-pedido { border-top: 2px solid var(--borde); margin-top: 16px; padding-top: 14px; text-align: left; }
+.alarma-mesa { font-family: Montserrat, sans-serif; font-weight: 800; font-size: clamp(32px, 8vw, 56px); text-align: center; }
+.alarma-mesa span { color: var(--gris); font-size: .5em; }
+.alarma-pedido ul { list-style: none; padding: 0; margin: 10px 0 0; font-size: 22px; }
+.alarma-pedido li { padding: 4px 0; }
+.alarma-pedido em { color: var(--rojo); font-style: normal; font-weight: 700; }
+.alarma-quien { color: var(--gris); margin-top: 6px; }
+.alarma-recibido {
+  margin-top: 22px; width: 100%; border: 0; border-radius: 18px; padding: 22px; cursor: pointer;
+  background: var(--verde); color: #fff; font-family: Montserrat, sans-serif; font-weight: 800; font-size: 28px;
+}
+.alarma-activar {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 9998; border: 0; cursor: pointer;
+  background: var(--negro); color: #fff; padding: 14px 20px; border-radius: 999px; font-weight: 700; font-size: 16px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+}

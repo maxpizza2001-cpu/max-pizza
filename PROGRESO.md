@@ -609,3 +609,11 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Inventario → "Inventario inicial": cantidades contadas por lugar, con responsable y fecha (movimiento "apertura").
 - Equipo: los centros salen con 🏭 y solo con roles Admin, Tortas e Insumos. Un admin normal solo ve las sedes y centros donde lo pongan.
 - Reorganización de centros terminada (Partes 1–4). Futuro: sugerir cantidades al abastecer según mínimos.
+
+## Alarma de cocina (11 dic 2026)
+- `componentes/AlarmaCocina.tsx` en **Comidas rápidas → Tablet de comandas** y **Armado**: al llegar una comanda nueva
+  suena un timbre fuerte cada 3 s + vibración, la pantalla parpadea rojo/mostaza con la mesa en grande y lo pedido, y
+  no para hasta tocar **✓ Recibido** (varias comandas se juntan en la misma alarma; si otra persona ya la tomó, deja de avisar).
+- Mantiene la pantalla encendida (Wake Lock) mientras esté abierta.
+- Si el navegador bloquea el sonido al abrir, sale abajo "🔇 Toca aquí para activar el sonido de pedidos".
+- Probado con una página de prueba local (alarma, varias comandas, Recibido). Falta probarlo en la tablet real.
