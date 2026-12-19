@@ -13,6 +13,30 @@ import { useAbrir } from '../lib/abrir';
 
 type Pestana = 'pedidos' | 'ruedas' | 'personales' | 'retirar' | 'tareas';
 const sabor = (nombre: string) => nombre.replace(/^(Porciones|Personales) /, '');
+const sinTilde = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+type SaborCat = { producto_id: string; sabor: string; insumo_id: string; insumo_codigo: string; insumo: string; disponible: number };
+
+/** Sabores = pizzas activas del Catálogo (categoría Pizzas). Se recargan cuando cambia el catálogo. */
+function useSaboresCatalogo(sede: string, tipo: 'rueda' | 'personales') {
+  const [lista, setLista] = useState<SaborCat[] | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    const cargar = () => rpc<SaborCat[]>('sabores_armado', { p_sede: sede, p_tipo: tipo }).then((r) => { if (vivo) setLista(r ?? []); }).catch(() => undefined);
+    cargar();
+    const t = setInterval(cargar, 60000);
+    return () => { vivo = false; clearInterval(t); };
+  }, [sede, tipo]);
+  return lista;
+}
+/** Lista del catálogo con la cantidad en vivo de Armado; si el catálogo aún no carga, usa lo que hay en inventario. */
+function delCatalogo(cat: SaborCat[] | null, saldos: Saldo[]) {
+  if (!cat) return saldos;
+  const vistos = new Set<string>();
+  return cat.filter((c) => (vistos.has(c.insumo_id) ? false : (vistos.add(c.insumo_id), true))).map((c) => {
+    const s = saldos.find((x) => x.insumo_id === c.insumo_id);
+    return { insumo_id: c.insumo_id, insumo_codigo: c.insumo_codigo, insumo: c.insumo, disponible: s ? s.disponible : Number(c.disponible) };
+  });
+}
 
 export function Armado({ sede, perfil }: { sede: string; perfil: string }) {
   // Pizzas personales que pidieron Caja o Mesero: el armador las toma y las marca listas
@@ -34,6 +58,8 @@ export function Armado({ sede, perfil }: { sede: string; perfil: string }) {
   const { saldos, de } = useSaldos(sede, ['armado', 'tortas']);
   const porciones = saldos.filter((s) => s.ubicacion === 'armado' && s.insumo_codigo.startsWith('porc_'));
   const personales = saldos.filter((s) => s.ubicacion === 'armado' && s.insumo_codigo.startsWith('pers_'));
+  const rueda = useSaboresCatalogo(sede, 'rueda');
+  const pers = useSaboresCatalogo(sede, 'personales');
   const ingredientes = saldos.filter((s) => s.ubicacion === 'armado' && !/^(porc|pers|torta)_/.test(s.insumo_codigo));
   // Tortas: las que hay en Producción de tortas y las que Armado ya cogió (de esas se gastan al registrar)
   const grandes = de('armado', 'torta_grande');
@@ -70,14 +96,14 @@ export function Armado({ sede, perfil }: { sede: string; perfil: string }) {
       </>}
 
       {pestana === 'ruedas' && <>
-        <RegistrarArmado key={inicial.codigo + (inicial.tarea ?? '')} sede={sede} tipo="rueda" sabores={porciones}
+        <RegistrarArmado key={inicial.codigo + (inicial.tarea ?? '')} sede={sede} tipo="rueda" sabores={delCatalogo(rueda, porciones)}
           tortas={grandes?.disponible ?? 0} codigoInicial={inicial.codigo} tarea={inicial.tarea} onListo={() => setInicial({})} />
         <h2>Porciones disponibles</h2>
         <div className="rejilla-saldos">{porciones.map((s) => <TarjetaSaldo key={s.insumo_id} s={{ ...s, insumo: sabor(s.insumo) }} />)}</div>
       </>}
 
       {pestana === 'personales' && <>
-        <RegistrarArmado sede={sede} tipo="personales" sabores={personales} tortas={pequenas?.disponible ?? 0} />
+        <RegistrarArmado sede={sede} tipo="personales" sabores={delCatalogo(pers, personales)} tortas={pequenas?.disponible ?? 0} />
         <h2>Personales disponibles</h2>
         <div className="rejilla-saldos">{personales.map((s) => <TarjetaSaldo key={s.insumo_id} s={{ ...s, insumo: sabor(s.insumo) }} />)}</div>
       </>}
@@ -107,6 +133,7 @@ function RegistrarArmado({ sede, tipo, sabores, tortas, codigoInicial, tarea, on
   tortas: number; codigoInicial?: string; tarea?: string; onListo?: () => void;
 }) {
   const [elegido, setElegido] = useState('');
+  const [buscar, setBuscar] = useState('');
   const [porciones, setPorciones] = useState<4 | 8>(8);
   const [cantidad, setCantidad] = useState('1');
   const [usadas, setUsadas] = useState('1');
@@ -141,9 +168,12 @@ function RegistrarArmado({ sede, tipo, sabores, tortas, codigoInicial, tarea, on
   return (
     <div className="tarjeta pila">
       <h2>{tipo === 'rueda' ? 'Registrar rueda' : 'Registrar personales'}</h2>
+      <div className="texto-sec" style={{ fontWeight: 700 }}>Elige el sabor</div>
+      {sabores.length > 6 && <input className="entrada" placeholder="🔍 Buscar sabor…" value={buscar} onChange={(e) => setBuscar(e.target.value)} />}
+      {!sabores.length && <div className="aviso">No hay pizzas activas en el Catálogo (categoría Pizzas). Actívalas en Administración → Catálogo.</div>}
       <div className="fila envolver" style={{ gap: 6 }}>
-        {sabores.map((x) => (
-          <button key={x.insumo_id} className={'pastilla' + (elegido === x.insumo_id ? ' activa' : '')} onClick={() => setElegido(x.insumo_id)}>
+        {sabores.filter((x) => !buscar.trim() || sinTilde(sabor(x.insumo)).includes(sinTilde(buscar.trim()))).map((x) => (
+          <button key={x.insumo_id} className={'pastilla' + (elegido === x.insumo_id ? ' activa' : '')} style={{ fontSize: 16, padding: '10px 16px' }} onClick={() => setElegido(x.insumo_id)}>
             {sabor(x.insumo)} · {x.disponible}
           </button>
         ))}

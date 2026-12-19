@@ -299,6 +299,8 @@ function NuevoPedido({ sede, productos, onCerrar, onEnviado }: { sede: string; p
       .then(({ data }) => setMesas((data ?? []).map((m: any) => m.numero)));
   }, [sede]);
   const esMesa = p.destino.startsWith('mesa:');
+  // Primero se escoge PARA LLEVAR o EN MESA (si hay un borrador con productos, ya estaba escogido)
+  const [elegido, setElegido] = useState(() => p.lineas.length > 0 && p.destino !== 'elegir_mesa');
   const total = totalCarrito(p.lineas, productos);
 
   async function enviar() {
@@ -317,14 +319,32 @@ function NuevoPedido({ sede, productos, onCerrar, onEnviado }: { sede: string; p
   return (
     <Ventana titulo="Nuevo pedido" onCerrar={onCerrar} ancho={860}>
       <div className="pila">
-        <div className="campo">
-          <label>¿Para dónde?</label>
-          <select value={p.destino} onChange={(e) => setP({ ...p, destino: e.target.value })}>
-            <option value="mostrador">Mostrador (se cobra ya)</option>
-            <option value="llevar">Para llevar (se cobra ya)</option>
-            {mesas.map((m) => <option key={m} value={`mesa:${m}`}>Mesa {mesa2(m)} (se cobra al final)</option>)}
-          </select>
-        </div>
+        {!elegido ? (
+          <>
+            <div className="texto-sec" style={{ fontWeight: 700 }}>¿Cómo es el pedido?</div>
+            <div className="fila" style={{ gap: 10 }}>
+              <button className="opcion" style={{ flex: 1, padding: '22px 10px' }} onClick={() => { setP({ ...p, destino: 'llevar' }); setElegido(true); }}>
+                <b style={{ fontSize: 22 }}>🥡 PARA LLEVAR</b><span>Sin mesa · se cobra ya</span></button>
+              <button className="opcion" style={{ flex: 1, padding: '22px 10px' }} onClick={() => setP({ ...p, destino: 'elegir_mesa' })}>
+                <b style={{ fontSize: 22 }}>🍽 EN MESA</b><span>Se cobra al final</span></button>
+            </div>
+            {p.destino === 'elegir_mesa' && (
+              <>
+                <div className="texto-sec" style={{ fontWeight: 700 }}>¿Qué mesa?</div>
+                <div className="fila envolver" style={{ gap: 8 }}>
+                  {mesas.map((m) => <button key={m} className="btn btn-suave" style={{ fontSize: 20, minWidth: 64 }} onClick={() => { setP({ ...p, destino: `mesa:${m}` }); setElegido(true); }}>{mesa2(m)}</button>)}
+                </div>
+              </>
+            )}
+            <button className="enlace" style={{ justifySelf: 'start' }} onClick={() => { setP({ ...p, destino: 'mostrador' }); setElegido(true); }}>Comer aquí sin mesa (mostrador)</button>
+          </>
+        ) : (
+          <div className="fila entre" style={{ background: 'var(--marfil, #F7F3EA)', borderRadius: 12, padding: '10px 14px' }}>
+            <b style={{ fontSize: 18 }}>{esMesa ? `🍽 EN MESA · Mesa ${mesa2(Number(p.destino.slice(5)))}` : p.destino === 'llevar' ? '🥡 PARA LLEVAR' : '🧍 Mostrador'}</b>
+            <button className="enlace" onClick={() => { setElegido(false); setP({ ...p, destino: 'llevar' }); }}>Cambiar</button>
+          </div>
+        )}
+        {elegido && <>
         <div className="fila" style={{ gap: 6 }}>
           {([['pizza', 'Pizzas'], ['rapida', 'Comidas rápidas'], ['bebida', 'Bebidas']] as const).map(([t, n]) => (
             <button key={t} className={'pastilla' + (tipo === t ? ' activa' : '')} onClick={() => setTipo(t)}>{n}</button>
@@ -337,6 +357,7 @@ function NuevoPedido({ sede, productos, onCerrar, onEnviado }: { sede: string; p
         <button className="btn btn-principal btn-ancho btn-grande" disabled={!p.lineas.length || estado === 'enviando'} onClick={enviar}>
           {estado === 'enviando' ? 'Enviando…' : esMesa ? `Enviar pedido · ${plata(total)}` : `Confirmar cobro · ${plata(total)}`}
         </button>
+        </>}
       </div>
     </Ventana>
   );

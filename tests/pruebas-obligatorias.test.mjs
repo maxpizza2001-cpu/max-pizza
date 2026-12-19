@@ -1389,3 +1389,31 @@ test('Carta real: categorías y precios de la carta, ejemplos apagados, opciones
     p_lineas: JSON.stringify([linea(await b.producto('Clásica'), 1), linea(await b.producto('Jugo vaso en agua'), 2, 'Mango')]) });
   assert.equal(Number((await b.uno(`select total from cuentas where id = $1`, [e.cuenta_id])).total), 22000);
 });
+
+test('Armado · los sabores salen del Catálogo (solo Pizzas activas) y un sabor nuevo aparece solo', async () => {
+  const { b, S, u } = await preparar();
+  const pizzas = (await b.uno(`select id from categorias where nombre = 'Pizzas'`)).id;
+  const rapidas = (await b.uno(`select id from categorias where nombre = 'Comidas rápidas'`)).id;
+  await b.q(`insert into productos (categoria_id, nombre, formato, estacion, activo) values
+    ($1, 'Porción Ranchera', 'porcion', 'armado', true), ($1, 'Porción Apagada', 'porcion', 'armado', false),
+    ($1, 'Personal Ranchera', 'personal', 'armado', true), ($2, 'Porción Hamburguesa rara', 'porcion', 'rapidas', true)`, [pizzas, rapidas]);
+  await b.como(u.armado);
+  const ruedas = await b.q(`select * from sabores_armado($1, 'rueda')`, [S]);
+  const nombres = ruedas.map((r) => r.sabor);
+  assert.ok(nombres.includes('Hawaiana') && nombres.includes('Ranchera'), 'están los de siempre y el nuevo');
+  assert.ok(!nombres.includes('Apagada'), 'no salen los apagados');
+  assert.ok(!nombres.some((n) => /Hamburguesa/.test(n)), 'no salen otras categorías');
+  const ranchera = ruedas.find((r) => r.sabor === 'Ranchera');
+  assert.equal(ranchera.insumo_codigo, 'porc_ranchera');
+  assert.equal(Number(ranchera.disponible), 0);
+  // la Hawaiana sigue usando las porciones que ya tenía en su receta
+  assert.equal(ruedas.find((r) => r.sabor === 'Hawaiana').insumo_codigo, 'porc_hawaiana');
+  // repetir no crea nada dos veces
+  await b.q(`select * from sabores_armado($1, 'rueda')`, [S]);
+  assert.equal((await b.uno(`select count(*)::int n from insumos where codigo = 'porc_ranchera'`)).n, 1);
+  const pers = await b.q(`select * from sabores_armado($1, 'personales')`, [S]);
+  assert.ok(pers.some((r) => r.sabor === 'Ranchera' && r.insumo_codigo === 'pers_ranchera'));
+  // y se puede armar una rueda del sabor nuevo
+  await b.rpc('registrar_armado', { p_op: op(), p_sede: S, p_tipo: 'rueda', p_resultado: ranchera.insumo_id, p_cantidad: 8, p_tortas: 0 });
+  assert.equal(Number((await b.saldo(S, 'armado', 'porc_ranchera')).fisico), 8);
+});
