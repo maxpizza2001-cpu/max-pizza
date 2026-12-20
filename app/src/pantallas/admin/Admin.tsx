@@ -8,6 +8,7 @@ import { useAbrir } from '../../lib/abrir';
 import { Sedes } from './Sedes';
 import { PorRecibir } from './Cedes';
 import { Equipo } from './Equipo';
+import { DatosPrueba } from './DatosPrueba';
 import { Checklists } from './Checklists';
 import { Reglas } from './Reglas';
 import { Catalogo } from './Catalogo';
@@ -20,14 +21,14 @@ import { TiendaAdmin } from './TiendaAdmin';
 import { Actividad } from './Actividad';
 import { Recetario } from '../../componentes/Recetario';
 
-type Seccion = 'inicio' | 'equipo' | 'tareas' | 'stock' | 'compras' | 'caja' | 'sedes' | 'reglas' | 'catalogo' | 'proveedores' | 'analisis' | 'domicilios' | 'tienda' | 'actividad' | 'cedes' | 'recetario';
+type Seccion = 'inicio' | 'equipo' | 'tareas' | 'stock' | 'compras' | 'caja' | 'sedes' | 'reglas' | 'catalogo' | 'proveedores' | 'analisis' | 'domicilios' | 'tienda' | 'actividad' | 'cedes' | 'recetario' | 'prueba';
 
 const GRUPOS: { titulo: string; items: [Seccion, string, string][] }[] = [
   { titulo: 'Hoy', items: [['inicio', '🏠', 'Inicio'], ['actividad', '📰', 'Actividad']] },
   { titulo: 'Operación', items: [['caja', '💵', 'Caja'], ['domicilios', '🛵', 'Domicilios'], ['tareas', '☑', 'Tareas']] },
   { titulo: 'Inventario', items: [['stock', '📦', 'Inventario'], ['recetario', '📖', 'Recetario'], ['reglas', '⚠', 'Stock bajo'], ['compras', '🛒', 'Compras'], ['proveedores', '🚚', 'Proveedores']] },
   { titulo: 'Ventas', items: [['catalogo', '🍕', 'Catálogo'], ['tienda', '🌐', 'Tienda online'], ['analisis', '📊', 'Análisis']] },
-  { titulo: 'Configuración', items: [['equipo', '👥', 'Equipo'], ['sedes', '🏪', 'Sedes']] },
+  { titulo: 'Configuración', items: [['equipo', '👥', 'Equipo'], ['sedes', '🏪', 'Sedes'], ['prueba', '🧹', 'Datos de prueba']] },
 ];
 const SECCIONES = GRUPOS.flatMap((g) => g.items);
 
@@ -71,7 +72,7 @@ export function Admin({ perfil }: { perfil: string }) {
           {GRUPOS.map((g) => (
             <div key={g.titulo} className="admin-grupo">
               <div className="admin-grupo-titulo">{g.titulo}</div>
-              {g.items.map(([k, ic, t]) => (
+              {g.items.filter(([k]) => k !== 'prueba' || permisos.esCeo).map(([k, ic, t]) => (
                 <button key={k} className={seccion === k ? 'activo' : ''} aria-current={seccion === k ? 'page' : undefined} onClick={() => ir(k)}>
                   <span className="admin-ic" aria-hidden>{ic}</span>{t}
                 </button>
@@ -90,6 +91,7 @@ export function Admin({ perfil }: { perfil: string }) {
       </div>
 
       {seccion === 'inicio' && <Inicio {...props} ir={ir} />}
+      {seccion === 'prueba' && permisos.esCeo && <DatosPrueba sede={sede} />}
       {seccion === 'equipo' && <Equipo {...props} sedes={todas} permisos={permisos} />}
       {seccion === 'tareas' && <Checklists {...props} />}
       {seccion === 'stock' && <InventarioAdmin {...props} />}
