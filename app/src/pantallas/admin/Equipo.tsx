@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { rpc, sb } from '../../lib/supabase';
 import { hora, ROLES } from '../../lib/formato';
 import { Ventana } from '../../componentes/Piezas';
-import { guardar, q, Titulo, useAviso, useConsulta, type Permisos, type Sede, type SedeSel } from './comun';
+import { guardar, q, Titulo, useAviso, useConsulta, ZonaEliminar, type Permisos, type Sede, type SedeSel } from './comun';
 
 type Persona = { id: string; nombre: string; correo: string; activo: boolean; accesos: { id: string; sede_id: string; rol: string }[] };
 
@@ -242,6 +242,7 @@ function DetallePersona({ p, sel, yo, turno }: { p: Persona; sel: Sel; yo: strin
               try { await rpc('admin_activar_usuario', { p_perfil: p.id, p_activo: !p.activo }); window.dispatchEvent(new Event('mp:cambio')); } catch (e) { aviso.error(e); }
             }}>{p.activo ? 'Desactivar cuenta' : 'Activar cuenta'}</button>
         )}
+        {sel.esCeo && p.id !== yo && <ZonaEliminar tipo="integrante" id={p.id} nombre={p.nombre} onHecho={(m) => aviso.ok(m)} />}
       </Seccion>
 
       <Seccion n={4} titulo="Actividad reciente">

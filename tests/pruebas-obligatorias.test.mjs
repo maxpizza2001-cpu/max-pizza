@@ -1417,3 +1417,39 @@ test('Armado · los sabores salen del Catálogo (solo Pizzas activas) y un sabor
   await b.rpc('registrar_armado', { p_op: op(), p_sede: S, p_tipo: 'rueda', p_resultado: ranchera.insumo_id, p_cantidad: 8, p_tortas: 0 });
   assert.equal(Number((await b.saldo(S, 'armado', 'porc_ranchera')).fisico), 8);
 });
+
+test('Eliminar integrantes y sedes · solo CEO; sin historial se borra, con historial se archiva y se conserva', async () => {
+  const { b, S, u } = await preparar();
+  const ceo = await b.usuario('Ceo', [[S, 'ceo']]);
+  const nuevo = await b.usuario('Nuevo sin nada', [[S, 'mesero']]);
+  // el mesero de prueba tiene historial: toma un pedido
+  await b.como(u.mesero);
+  await b.rpc('enviar_pedido_mesa', { p_op: op(), p_sede: S, p_mesa: 3, p_lineas: JSON.stringify([{ producto_id: await b.producto('Porción Hawaiana'), cantidad: 1 }]) });
+  // un admin normal no puede
+  await b.como(u.admin);
+  await assert.rejects(b.rpc('equipo_eliminar', { p_perfil: nuevo }), /CEO/);
+  await assert.rejects(b.rpc('sede_eliminar', { p_sede: S }), /CEO/);
+  await b.como(ceo);
+  await assert.rejects(b.rpc('equipo_eliminar', { p_perfil: ceo }), /ti mismo/);
+  assert.equal((await b.rpc('equipo_revisar_eliminar', { p_perfil: nuevo })).puede_borrar, true);
+  assert.equal((await b.rpc('equipo_eliminar', { p_perfil: nuevo })).resultado, 'eliminado');
+  assert.equal((await b.uno(`select count(*)::int n from perfiles where id = $1`, [nuevo])).n, 0);
+  const rev = await b.rpc('equipo_revisar_eliminar', { p_perfil: u.mesero });
+  assert.equal(rev.puede_borrar, false);
+  assert.match(rev.texto, /pedidos/);
+  const r = await b.rpc('equipo_eliminar', { p_perfil: u.mesero });
+  assert.equal(r.resultado, 'archivado');
+  assert.equal((await b.uno(`select activo from perfiles where id = $1`, [u.mesero])).activo, false);
+  assert.equal((await b.uno(`select count(*)::int n from accesos_sede where perfil_id = $1`, [u.mesero])).n, 0);
+  assert.ok((await b.uno(`select count(*)::int n from pedidos where enviado_por = $1`, [u.mesero])).n > 0, 'su historial sigue');
+  // Sedes: una nueva sin uso se borra del todo; la que tiene ventas solo se archiva
+  const vacia = await b.rpc('crear_sede', { p_nombre: 'Sede de prueba', p_mesas: 3, p_copiar_de: S });
+  assert.equal((await b.rpc('sede_revisar_eliminar', { p_sede: vacia })).puede_borrar, true);
+  assert.equal((await b.rpc('sede_eliminar', { p_sede: vacia })).resultado, 'eliminado');
+  assert.equal((await b.uno(`select count(*)::int n from sedes where id = $1`, [vacia])).n, 0);
+  assert.equal((await b.uno(`select count(*)::int n from mesas where sede_id = $1`, [vacia])).n, 0);
+  const conVentas = await b.rpc('sede_eliminar', { p_sede: S });
+  assert.equal(conVentas.resultado, 'archivado');
+  assert.equal((await b.uno(`select activa from sedes where id = $1`, [S])).activa, false);
+  assert.ok((await b.uno(`select count(*)::int n from cuentas where sede_id = $1`, [S])).n > 0, 'las ventas siguen');
+});

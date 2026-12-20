@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { rpc, sb } from '../../lib/supabase';
 import { Ventana } from '../../componentes/Piezas';
 import { Cedes } from './Cedes';
-import { guardar, q, Titulo, UBICACIONES, useAviso, useConsulta, type Permisos, type Sede, type SedeSel } from './comun';
+import { guardar, q, Titulo, UBICACIONES, useAviso, useConsulta, ZonaEliminar, type Permisos, type Sede, type SedeSel } from './comun';
 
 export function Sedes({ sede, sedes, permisos, centros }: { sede: SedeSel; sedes: Sede[]; permisos: Permisos; centros?: boolean }) {
   const [pestana, setPestana] = useState<'sedes' | 'centros'>(centros ? 'centros' : 'sedes');
@@ -98,6 +98,7 @@ function DetalleSede({ sede, ceo }: { sede: Sede; ceo: boolean }) {
         onClick={() => { if (!sede.activa || confirm(`¿Desactivar ${sede.nombre}? Se conserva todo su historial.`)) hacer(() => guardar(sb.from('sedes').update({ activa: !sede.activa }).eq('id', sede.id)), sede.activa ? '✓ Sede desactivada' : '✓ Sede activada'); }}>
         {sede.activa ? 'Desactivar sede' : 'Activar sede'}
       </button>}
+      {ceo && <ZonaEliminar tipo="sede" id={sede.id} nombre={sede.nombre} onHecho={(m) => aviso.ok(m)} />}
     </div>
   );
 }

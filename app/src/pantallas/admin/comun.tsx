@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { sb } from '../../lib/supabase';
+import { rpc, sb } from '../../lib/supabase';
 import { useEnVivo } from '../../lib/datos';
 
 export type Sede = { id: string; nombre: string; activa: boolean; tipo?: 'local' | 'centro' };
@@ -95,4 +95,52 @@ export function useAviso() {
   const error = (e: unknown) => setAviso({ error: (e as Error).message ?? String(e) });
   const vista = (aviso.ok && <div className="ok">{aviso.ok}</div>) || (aviso.error && <div className="error">{aviso.error}</div>) || null;
   return { ok, error, vista, limpiar: () => setAviso({}) };
+}
+
+/** Zona roja "Eliminar" (solo CEO). Primero revisa en el servidor: sin historial → se borra del todo;
+ *  con historial → solo se puede archivar y se explica por qué. Nada se borra sin confirmar. */
+export function ZonaEliminar({ tipo, id, nombre, onHecho }: { tipo: 'integrante' | 'sede'; id: string; nombre: string; onHecho: (msg: string) => void }) {
+  const [rev, setRev] = useState<null | { puede_borrar: boolean; texto: string }>(null);
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const fn = tipo === 'integrante' ? { revisar: 'equipo_revisar_eliminar', borrar: 'equipo_eliminar', p: 'p_perfil' } : { revisar: 'sede_revisar_eliminar', borrar: 'sede_eliminar', p: 'p_sede' };
+  const revisar = async () => { setError(''); try { setRev(await rpc(fn.revisar, { [fn.p]: id })); } catch (e) { setError((e as Error).message); } };
+  const hacer = async () => {
+    setOcupado(true); setError('');
+    try {
+      const r = await rpc<{ resultado: string }>(fn.borrar, { [fn.p]: id });
+      window.dispatchEvent(new Event('mp:cambio'));
+      onHecho(r.resultado === 'eliminado' ? `✓ ${nombre} se eliminó` : `✓ ${nombre} quedó archivado(a). Su historial se conserva.`);
+      setRev(null);
+    } catch (e) { setError((e as Error).message); }
+    setOcupado(false);
+  };
+  return (
+    <div className="pila" style={{ gap: 8, marginTop: 18, paddingTop: 14, borderTop: '2px dashed #F0C9C5' }}>
+      <div className="texto-sec" style={{ fontWeight: 800, color: '#D9463B', fontSize: 12, letterSpacing: 0.5 }}>ZONA DE ELIMINAR · SOLO CEO</div>
+      {!rev && <button className="btn" style={{ justifySelf: 'start', background: '#fff', color: '#D9463B', border: '2px solid #D9463B' }} onClick={revisar}>🗑 Eliminar {tipo === 'integrante' ? 'integrante' : 'sede'}…</button>}
+      {rev && rev.puede_borrar && (
+        <div className="tarjeta pila" style={{ borderColor: '#D9463B', gap: 8 }}>
+          <b>¿Eliminar a «{nombre}» del todo?</b>
+          <div>{tipo === 'integrante' ? 'No tiene ventas, turnos ni registros. Se borra su cuenta y ya no podrá entrar.' : 'No tiene ventas, inventario ni personas asignadas. Se borra con sus mesas y su configuración.'} <b>No se puede deshacer.</b></div>
+          <div className="fila" style={{ gap: 8 }}>
+            <button className="btn" style={{ background: '#D9463B', color: '#fff' }} disabled={ocupado} onClick={hacer}>{ocupado ? 'Eliminando…' : 'Sí, eliminar'}</button>
+            <button className="btn btn-suave" onClick={() => setRev(null)}>Cancelar</button>
+          </div>
+        </div>
+      )}
+      {rev && !rev.puede_borrar && (
+        <div className="tarjeta pila" style={{ borderColor: '#E3A21A', gap: 8 }}>
+          <b>«{nombre}» no se puede borrar: tiene historial</b>
+          <div className="texto-sec">Tiene: {rev.texto}.</div>
+          <div>Para no perder esa información, se puede <b>archivar</b>: {tipo === 'integrante' ? 'la cuenta queda desactivada, sale de todas las sedes y no puede entrar.' : 'la sede queda desactivada y deja de aparecer en la operación.'} Todo su historial se conserva.</div>
+          <div className="fila" style={{ gap: 8 }}>
+            <button className="btn btn-negro" disabled={ocupado} onClick={hacer}>{ocupado ? 'Archivando…' : 'Archivar'}</button>
+            <button className="btn btn-suave" onClick={() => setRev(null)}>Cancelar</button>
+          </div>
+        </div>
+      )}
+      {error && <div className="error">{error}</div>}
+    </div>
+  );
 }
