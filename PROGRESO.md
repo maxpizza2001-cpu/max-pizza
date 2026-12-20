@@ -621,4 +621,5 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 ## 2026-12-18 · Actualización de funcionalidades — Parte 1 (aplicada)
 - Migración 042 `sabores_armado`: Armado → Elegir sabor saca los sabores del Catálogo (Pizzas activas), con buscador. Sabor nuevo: crea sus porciones/personales y receta solo si el producto no tenía ninguna.
 - Caja → Nuevo pedido empieza con PARA LLEVAR / EN MESA (mostrador queda como enlace). Cocina ya mostraba "Para llevar".
-- Pendiente: Parte 2 (eliminar integrantes y sedes con archivado), Parte 3 (borrar caja/ventas de prueba), Parte 4 (Limpieza de datos de prueba con respaldo).
+- Parte 2 (aplicada, migración 043): Equipo y Sedes con Zona de eliminar (solo CEO). Sin historial se borra (integrante + su usuario; sede + mesas/estaciones/config); con historial se archiva (desactivado, sin accesos) y todo se conserva. Revisión en la base: vinculos(), equipo_/sede_revisar_eliminar, equipo_/sede_eliminar.
+- Pendiente: Parte 3 (borrar caja/ventas de prueba), Parte 4 (Limpieza de datos de prueba con respaldo).
