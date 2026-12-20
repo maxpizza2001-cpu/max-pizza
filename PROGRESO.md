@@ -622,4 +622,5 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Migración 042 `sabores_armado`: Armado → Elegir sabor saca los sabores del Catálogo (Pizzas activas), con buscador. Sabor nuevo: crea sus porciones/personales y receta solo si el producto no tenía ninguna.
 - Caja → Nuevo pedido empieza con PARA LLEVAR / EN MESA (mostrador queda como enlace). Cocina ya mostraba "Para llevar".
 - Parte 2 (aplicada, migración 043): Equipo y Sedes con Zona de eliminar (solo CEO). Sin historial se borra (integrante + su usuario; sede + mesas/estaciones/config); con historial se archiva (desactivado, sin accesos) y todo se conserva. Revisión en la base: vinculos(), equipo_/sede_revisar_eliminar, equipo_/sede_eliminar.
-- Pendiente: Parte 3 (borrar caja/ventas de prueba), Parte 4 (Limpieza de datos de prueba con respaldo).
+- Parte 3 (aplicada, migración 044): Administración → 🧹 Datos de prueba (solo CEO). Ventas y Registros de caja: marcar, revisar qué se borra y borrar todo junto (borrar_prueba). Copia en respaldo_borrados (lote). Inventario no se toca. Al aplicar había 38 ventas y 2 cajas de prueba.
+- Pendiente: Parte 4 (Limpieza de datos de prueba con respaldo).
