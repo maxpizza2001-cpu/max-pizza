@@ -602,7 +602,7 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 
 ## 2026-12-10 · Abastecer sede (Parte 3) · migración 040 ✅ aplicada
 - Plantillas por sede (plantillas_abasto): el responsable del centro o el CEO las crea/edita; "Abastecer sede" carga una en un despacho, se ajusta y se confirma. Cargar no mueve nada.
-- Pendiente: Parte 4 (inventario de sedes nuevas + apertura, permisos finos por centro). Futuro: sugerir cantidades por mínimos.
+- Parte 4 (aplicada, migración 045): Datos de prueba → 🧼 Limpieza general (solo CEO): módulos ventas/caja/turnos/avisos, resumen de cuánto hay, escribir BORRAR, respaldo en respaldo_borrados y resumen final. No toca catálogo, inventario, recetas, sedes, centros, equipo, permisos ni plantillas. Documento de actualización completo. 50 pruebas pasan.
 
 ## 2026-12-10 · Sedes nuevas e inventario inicial (Parte 4) · migración 041 ✅ aplicada
 - Crear sede (solo CEO): inventario vacío, con los productos de un centro o copiando los de otra sede. Nunca copia cantidades.
