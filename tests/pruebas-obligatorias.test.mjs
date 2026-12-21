@@ -1494,3 +1494,43 @@ test('Borrar ventas y caja de prueba · solo CEO, todo junto, con respaldo y sin
   assert.ok((await b.uno(`select count(*)::int n from productos`)).n > 0);
   assert.ok((await b.saldo(S, 'armado', 'porc_hawaiana')).fisico > 0);
 });
+
+test('Limpieza de datos de prueba · solo CEO, pide BORRAR, limpia lo escogido y no toca catálogo, inventario ni configuración', async () => {
+  const { b, S, u } = await preparar();
+  const ceo = await b.usuario('Ceo', [[S, 'ceo']]);
+  const haw = await b.producto('Porción Hawaiana');
+  await b.como(u.caja);
+  await b.rpc('registrar_base', { p_op: op(), p_sede: S, p_base: 50000 });
+  await b.rpc('cobrar_mostrador', { p_op: op(), p_sede: S, p_tipo: 'llevar', p_lineas: JSON.stringify([linea(haw, 2)]), p_medio: 'efectivo' });
+  await b.como(u.mesero);
+  await b.rpc('enviar_pedido_mesa', { p_op: op(), p_sede: S, p_mesa: 2, p_lineas: JSON.stringify([linea(haw, 1)]) });
+  const antes = {
+    productos: (await b.uno(`select count(*)::int n from productos`)).n, insumos: (await b.uno(`select count(*)::int n from insumos`)).n,
+    recetas: (await b.uno(`select count(*)::int n from recetas`)).n, perfiles: (await b.uno(`select count(*)::int n from perfiles`)).n,
+    sedes: (await b.uno(`select count(*)::int n from sedes`)).n, fisico: (await b.saldo(S, 'armado', 'porc_hawaiana')).fisico,
+  };
+  await b.como(u.admin);
+  await assert.rejects(b.rpc('limpieza_prueba', { p_op: op(), p_modulos: '{ventas}', p_confirmacion: 'BORRAR' }), /CEO/);
+  await b.como(ceo);
+  const r0 = await b.rpc('limpieza_prueba_resumen', {});
+  assert.equal(Number(r0.ventas.ventas), 2);
+  await assert.rejects(b.rpc('limpieza_prueba', { p_op: op(), p_modulos: '{ventas,caja}', p_confirmacion: 'si' }), /BORRAR/);
+  const o = op();
+  const r = await b.rpc('limpieza_prueba', { p_op: o, p_modulos: '{ventas,caja,turnos,avisos}', p_confirmacion: 'borrar' });
+  assert.equal(r.ventas, 2); assert.equal(r.cajas, 1);
+  await b.rpc('limpieza_prueba', { p_op: o, p_modulos: '{ventas,caja,turnos,avisos}', p_confirmacion: 'borrar' });  // reintento
+  for (const t of ['cuentas', 'pedidos', 'lineas_pedido', 'comandas', 'pagos', 'turnos_caja', 'gastos_caja', 'movimientos_caja', 'turnos'])
+    assert.equal((await b.uno(`select count(*)::int n from ${t}`)).n, 0, t);
+  assert.equal((await b.uno(`select count(*)::int n from productos`)).n, antes.productos);
+  assert.equal((await b.uno(`select count(*)::int n from insumos`)).n, antes.insumos);
+  assert.equal((await b.uno(`select count(*)::int n from recetas`)).n, antes.recetas);
+  assert.equal((await b.uno(`select count(*)::int n from perfiles`)).n, antes.perfiles);
+  assert.equal((await b.uno(`select count(*)::int n from sedes`)).n, antes.sedes);
+  assert.equal((await b.saldo(S, 'armado', 'porc_hawaiana')).fisico, antes.fisico, 'el inventario no se toca');
+  assert.equal((await b.saldo(S, 'armado', 'porc_hawaiana')).reservado, 0, 'lo apartado por la mesa se soltó');
+  assert.ok((await b.uno(`select count(*)::int n from respaldo_borrados where lote = $1`, [r.lote])).n > 0, 'quedó copia');
+  // se puede seguir vendiendo después
+  await b.como(u.caja);
+  await b.rpc('cobrar_mostrador', { p_op: op(), p_sede: S, p_tipo: 'mostrador', p_lineas: JSON.stringify([linea(haw, 1)]), p_medio: 'efectivo' });
+  assert.equal((await b.uno(`select count(*)::int n from cuentas`)).n, 1);
+});

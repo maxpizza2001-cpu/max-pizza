@@ -13,7 +13,7 @@ const dia = (iso: string) => new Date(iso).toLocaleDateString('es-CO', { timeZon
 const ESTADO: Record<string, string> = { abierta: 'Abierta', pagada: 'Pagada', cerrada: 'Cerrada', anulada: 'Anulada' };
 
 export function DatosPrueba({ sede }: { sede: SedeSel }) {
-  const [vista, setVista] = useState<'ventas' | 'caja'>('ventas');
+  const [vista, setVista] = useState<'ventas' | 'caja' | 'limpieza'>('ventas');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
   const [ventas, setVentas] = useState<Venta[] | null>(null);
@@ -33,7 +33,7 @@ export function DatosPrueba({ sede }: { sede: SedeSel }) {
       else setTurnos(await rpc<Turno[]>('caja_listar', args));
     } catch (e) { setError((e as Error).message); }
   };
-  useEffect(() => { setMarcadas(new Set()); setResumen(null); cargar(); }, [vista, sede, desde, hasta]);
+  useEffect(() => { setMarcadas(new Set()); setResumen(null); if (vista !== 'limpieza') cargar(); }, [vista, sede, desde, hasta]);
 
   const lista: { id: string }[] = (vista === 'ventas' ? ventas : turnos) ?? [];
   const todas = lista.length > 0 && lista.every((x) => marcadas.has(x.id));
@@ -59,7 +59,9 @@ export function DatosPrueba({ sede }: { sede: SedeSel }) {
       <div className="fila" style={{ gap: 6 }}>
         <button className={'pastilla' + (vista === 'ventas' ? ' activa' : '')} onClick={() => setVista('ventas')}>🧾 Ventas</button>
         <button className={'pastilla' + (vista === 'caja' ? ' activa' : '')} onClick={() => setVista('caja')}>💵 Registros de caja</button>
+        <button className={'pastilla' + (vista === 'limpieza' ? ' activa' : '')} onClick={() => setVista('limpieza')}>🧼 Limpieza general</button>
       </div>
+      {vista === 'limpieza' ? <LimpiezaGeneral /> : <>
       <div className="fila envolver" style={{ gap: 8, alignItems: 'end' }}>
         <div className="campo"><label>Desde</label><input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} /></div>
         <div className="campo"><label>Hasta</label><input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} /></div>
@@ -123,6 +125,80 @@ export function DatosPrueba({ sede }: { sede: SedeSel }) {
       {hecho && (
         <div className="ok">✓ Listo. Se borraron {hecho.ventas ?? 0} ventas, {hecho.pedidos ?? 0} pedidos, {hecho.productos ?? 0} productos, {hecho.comandas ?? 0} comandas y {hecho.pagos ?? 0} pagos
           {(hecho.turnos ?? 0) > 0 ? `, ${hecho.turnos} registros de caja, ${hecho.gastos ?? 0} gastos y ${hecho.movimientos ?? 0} entradas/salidas` : ''}.</div>
+      )}
+      {error && <div className="error">{error}</div>}
+      </>}
+    </div>
+  );
+}
+
+// ───────── Limpieza general antes del inicio oficial ─────────
+const MODULOS: { k: string; titulo: string; detalle: (r: any) => string }[] = [
+  { k: 'ventas', titulo: '🧾 Ventas y pedidos', detalle: (r) => `${r.ventas.ventas} ventas (${plata(r.ventas.plata)}) · ${r.ventas.pedidos} pedidos · ${r.ventas.comandas} comandas de cocina · ${r.ventas.pagos} pagos · ${r.ventas.pedidos_online} pedidos online` },
+  { k: 'caja', titulo: '💵 Caja', detalle: (r) => `${r.caja.turnos} registros de caja · ${r.caja.gastos} gastos · ${r.caja.movimientos} entradas/salidas` },
+  { k: 'turnos', titulo: '🕓 Turnos del equipo', detalle: (r) => `${r.turnos.turnos} entradas y salidas de turno` },
+  { k: 'avisos', titulo: '🔔 Avisos', detalle: (r) => `${r.avisos.avisos} avisos viejos` },
+];
+const NO_SE_TOCA = ['Catálogo, precios y categorías', 'Ingredientes y recetas', 'Inventario (las cantidades quedan igual)', 'Sedes y centros de producción', 'Equipo, usuarios y permisos', 'Plantillas de abastecimiento', 'Configuración y tienda online'];
+
+function LimpiezaGeneral() {
+  const [r, setR] = useState<any>(null);
+  const [mods, setMods] = useState<Set<string>>(new Set(['ventas', 'caja', 'turnos', 'avisos']));
+  const [paso, setPaso] = useState<1 | 2>(1);
+  const [texto, setTexto] = useState('');
+  const [hecho, setHecho] = useState<any>(null);
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const [op, setOp] = useState(nuevaOperacion);
+  const cargar = () => rpc('limpieza_prueba_resumen').then(setR).catch((e) => setError((e as Error).message));
+  useEffect(() => { cargar(); }, []);
+  const cambiar = (k: string) => { const m = new Set(mods); m.has(k) ? m.delete(k) : m.add(k); setMods(m); setPaso(1); };
+  const limpiar = async () => {
+    setOcupado(true); setError('');
+    try {
+      setHecho(await rpc('limpieza_prueba', { p_op: op, p_modulos: `{${[...mods].join(',')}}`, p_confirmacion: texto }));
+      setOp(nuevaOperacion()); setPaso(1); setTexto(''); window.dispatchEvent(new Event('mp:cambio')); cargar();
+    } catch (e) { setError((e as Error).message); }
+    setOcupado(false);
+  };
+  if (!r) return <div className="texto-sec">{error || 'Revisando…'}</div>;
+  return (
+    <div className="pila">
+      <div className="texto-sec">Deja la app en cero para empezar de verdad. Escoge qué limpiar; abajo ves exactamente cuánto hay.</div>
+      <div className="pila" style={{ gap: 8 }}>
+        {MODULOS.map((m) => (
+          <label key={m.k} className="tarjeta fila" style={{ gap: 12, padding: '12px 14px', cursor: 'pointer', borderColor: mods.has(m.k) ? '#D9463B' : undefined }}>
+            <input type="checkbox" checked={mods.has(m.k)} onChange={() => cambiar(m.k)} style={{ width: 22, height: 22 }} />
+            <span><b>{m.titulo}</b><div className="texto-sec">{m.detalle(r)}</div></span>
+          </label>
+        ))}
+      </div>
+      <div className="tarjeta" style={{ background: '#EEF7F1', borderColor: '#2E8B57' }}>
+        <b style={{ color: '#2E8B57' }}>✓ Esto NO se toca</b>
+        <div className="texto-sec" style={{ marginTop: 4 }}>{NO_SE_TOCA.join(' · ')}</div>
+      </div>
+      {paso === 1 && mods.size > 0 && (
+        <button className="btn btn-ancho btn-grande" style={{ background: '#fff', color: '#D9463B', border: '2px solid #D9463B' }} onClick={() => { setPaso(2); setHecho(null); }}>
+          🧼 Continuar con la limpieza</button>
+      )}
+      {paso === 2 && (
+        <div className="tarjeta pila" style={{ borderColor: '#D9463B', borderWidth: 2, gap: 10 }}>
+          <b style={{ fontSize: 18 }}>¿Seguro? Se borra todo lo marcado</b>
+          <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7 }}>{MODULOS.filter((m) => mods.has(m.k)).map((m) => <li key={m.k}><b>{m.titulo}:</b> {m.detalle(r)}</li>)}</ul>
+          <div className="texto-sec">Antes de borrar se guarda una copia de respaldo en la base de datos. Todo se hace junto: si algo falla, no se borra nada. <b>Desde la app no se puede deshacer.</b></div>
+          {mods.has('caja') && r.caja.turnos > 0 && <div className="aviso">Si hay una caja abierta ahora, el cajero tendrá que registrar la base otra vez.</div>}
+          <div className="campo"><label>Para confirmar, escribe <b>BORRAR</b></label>
+            <input className="entrada" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="BORRAR" autoCapitalize="characters" /></div>
+          <div className="fila" style={{ gap: 8 }}>
+            <button className="btn" style={{ background: '#D9463B', color: '#fff' }} disabled={ocupado || texto.trim().toUpperCase() !== 'BORRAR'} onClick={limpiar}>{ocupado ? 'Limpiando…' : 'Limpiar ahora'}</button>
+            <button className="btn btn-suave" onClick={() => { setPaso(1); setTexto(''); }}>Cancelar</button>
+          </div>
+        </div>
+      )}
+      {hecho && (
+        <div className="ok">✓ Limpieza hecha. Se borraron: {hecho.ventas ?? 0} ventas, {hecho.pedidos ?? 0} pedidos, {hecho.comandas ?? 0} comandas, {hecho.pagos ?? 0} pagos,
+          {' '}{hecho.pedidos_online ?? 0} pedidos online, {hecho.cajas ?? 0} registros de caja, {hecho.gastos ?? 0} gastos, {hecho.movimientos ?? 0} entradas/salidas,
+          {' '}{hecho.turnos ?? 0} turnos y {hecho.avisos ?? 0} avisos. La app quedó lista para empezar.</div>
       )}
       {error && <div className="error">{error}</div>}
     </div>
