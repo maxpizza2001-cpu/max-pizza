@@ -94,7 +94,7 @@ export function Admin({ perfil }: { perfil: string }) {
       {seccion === 'prueba' && permisos.esCeo && <DatosPrueba sede={sede} />}
       {seccion === 'equipo' && <Equipo {...props} sedes={todas} permisos={permisos} />}
       {seccion === 'tareas' && <Checklists {...props} />}
-      {seccion === 'stock' && <InventarioAdmin {...props} />}
+      {seccion === 'stock' && <InventarioAdmin {...props} permisos={permisos} />}
       {seccion === 'recetario' && <div className="pila"><Titulo sub="Cómo se preparan las salsas y carnes de la casa. La app calcula las cantidades.">Recetario</Titulo><Recetario editar /></div>}
       {seccion === 'compras' && <Compras {...props} />}
       {seccion === 'caja' && <CajaAdmin {...props} />}

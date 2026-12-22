@@ -652,3 +652,9 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Caja: al tocar una personal, "¿Cómo desea su pizza?". Armado → Pizzas personales: un sabor o dos. Se lee "Pizza personal – Mitad X / Mitad Y" en pedido, cocina y cuenta.
 - El Mesero la pide con la misma ventana (`VentanaPersonal`). No sale en tienda online, combos ni comandas de papel.
 - Pruebas 54/54; pantallas revisadas con servidor simulado. Falta: una venta real; hoy Armado tiene 0 tortas pequeñas (sin ellas no deja vender mitades); `receta_armado` de las personales solo tiene queso y salsa de ajo, faltan los ingredientes propios de cada sabor.
+
+## Inventario: organizar varios insumos en una categoría — ✅ base aplicada (22 dic 2026)
+- Migración 050 (aplicada en Supabase): tabla `categorias_insumo` (9 categorías) + `insumos.categoria_insumo_id`, y `insumos_organizar(ids, categoria)` solo CEO, con historial.
+- `insumos.categoria` NO se cambia: es interna, Compras la usa para no pedir lo que se produce en casa. Análisis y Despachos también siguen agrupando por la interna.
+- Pantalla (`OrganizarInsumos.tsx`): Inventario → ＋ Agregar insumo a una ubicación → marcar → Organizar en categoría → Guardar. Con uno solo marcado sale "Poner cantidad" (el ajuste de siempre). El admin de sede sigue viendo solo el ajuste.
+- Pruebas 55/55; pantallas revisadas con servidor simulado. Falta: usarla con la cuenta CEO real.

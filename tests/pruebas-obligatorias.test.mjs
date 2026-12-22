@@ -1744,3 +1744,29 @@ test('Personal mitad y mitad: arma o vende dos sabores, cobra según la regla y 
   await b.q(`update saldos_stock set fisico = 0 where insumo_id in (select insumo_id from mitades_insumos)`);
   await assert.rejects(cobra(haw, pol), /No alcanza/);
 });
+
+test('Insumos: el CEO organiza varios en una categoría sin tocar cantidades, movimientos ni compras', async () => {
+  const { b, S, u } = await preparar({ carta: true });
+  await b.db.exec(readFileSync(new URL('../supabase/migrations/20261224000050_organizar_insumos.sql', import.meta.url), 'utf8'));   // se puede correr dos veces
+  const jefe = await b.usuario('Jefe', [[S, 'ceo']]);
+  const cat = async (n) => (await b.uno(`select id from categorias_insumo where nombre = $1`, [n])).id;
+  const [prod, helad] = [await cat('Producción'), await cat('Heladería')];
+  const ids = [await b.insumo('queso'), await b.insumo('salsa_ajo'), await b.insumo('torta_pequena')];
+  assert.equal((await b.uno(`select count(*)::int n from insumos where categoria_insumo_id is null`)).n, 0, 'todos arrancan con la que ya tenían');
+  const foto = () => b.uno(`select (select md5(string_agg(s::text, '|' order by ubicacion_id, insumo_id)) from saldos_stock s) saldos,
+    (select count(*)::int from movimientos_stock) movs, (select md5(string_agg(id || codigo || nombre || unidad || categoria, '|' order by id)) from insumos) insumos`);
+  const antes = await foto();
+  const org = (c, xs = ids) => b.rpc('insumos_organizar', { p_insumos: `{${xs}}`, p_categoria: c });
+  for (const quien of [u.admin, u.caja, u.insumos]) { await b.como(quien); await assert.rejects(org(helad), /CEO/); }
+  await b.como(jefe);
+  assert.equal(Number(await org(helad)), 3);
+  assert.equal(Number(await org(helad)), 0, 'repetir no cambia nada');
+  assert.equal(Number(await org(prod, ids.slice(0, 1))), 1);
+  assert.equal((await b.uno(`select categoria_insumo_id c from insumos where id = $1`, [ids[0]])).c, prod);
+  assert.equal((await b.uno(`select categoria_insumo_id c from insumos where id = $1`, [ids[1]])).c, helad);
+  assert.deepEqual(await foto(), antes);
+  await assert.rejects(org(prod, []), /al menos un insumo/);
+  await assert.rejects(org(ids[0]), /categoría/);
+  await b.q(`insert into insumos (codigo, nombre, unidad, categoria) values ('vaso_x', 'Vaso X', 'und', 'empaques')`);
+  assert.equal((await b.uno(`select categoria_insumo_id c from insumos where codigo = 'vaso_x'`)).c, await cat('Empaques'));
+});

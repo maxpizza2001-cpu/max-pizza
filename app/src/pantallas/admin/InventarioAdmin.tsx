@@ -4,14 +4,15 @@ import { cant, hora } from '../../lib/formato';
 import { Ventana } from '../../componentes/Piezas';
 import { factor, unidadEscrita } from '../../componentes/Inventario';
 import { PorRecibir } from './Cedes';
-import { ElegirSede, guardar, q, Titulo, UBICACIONES, useAviso, useConsulta, type Sede, type SedeSel } from './comun';
+import { OrganizarInsumos } from './OrganizarInsumos';
+import { ElegirSede, guardar, q, Titulo, UBICACIONES, useAviso, useConsulta, type Permisos, type Sede, type SedeSel } from './comun';
 
 const TIPOS: Record<string, string> = {
   produccion: 'Producción', consumo: 'Consumo', traslado_salida: 'Salida a otra área', traslado_entrada: 'Entrada de otra área',
   venta: 'Venta', merma: 'Merma', ajuste: 'Ajuste', recepcion: 'Compra recibida', armado: 'Usado en armado',
 };
 
-export function InventarioAdmin({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
+export function InventarioAdmin({ sede, sedes, permisos }: { sede: SedeSel; sedes: Sede[]; permisos: Permisos }) {
   const [miSede, setMiSede] = useState(sede !== 'todas' ? sede : sedes[0]?.id ?? '');
   const s = sede !== 'todas' ? sede : miSede || sedes[0]?.id;
   const [vista, setVista] = useState<'saldos' | 'movimientos' | 'conteos' | 'insumos' | 'apertura'>('saldos');
@@ -24,7 +25,7 @@ export function InventarioAdmin({ sede, sedes }: { sede: SedeSel; sedes: Sede[] 
           <button key={k} className={vista === k ? 'activa' : ''} onClick={() => setVista(k)}>{n}</button>
         ))}
       </div>
-      {s && vista === 'saldos' && <Saldos sede={s} />}
+      {s && vista === 'saldos' && <Saldos sede={s} esCeo={permisos.esCeo} />}
       {s && vista === 'movimientos' && <Movimientos sede={s} />}
       {s && vista === 'conteos' && <Conteos sede={s} />}
       {vista === 'insumos' && <Insumos />}
@@ -33,7 +34,9 @@ export function InventarioAdmin({ sede, sedes }: { sede: SedeSel; sedes: Sede[] 
   );
 }
 
-function Saldos({ sede }: { sede: string }) {
+function Saldos({ sede, esCeo }: { sede: string; esCeo: boolean }) {
+  const [organizar, setOrganizar] = useState(false);
+  const [insumoNuevo, setInsumoNuevo] = useState('');
   const [ajuste, setAjuste] = useState<any | 'nuevo' | null>(null);
   const [buscar, setBuscar] = useState('');
   const { datos } = useConsulta('inv-saldos', () =>
@@ -43,7 +46,7 @@ function Saldos({ sede }: { sede: string }) {
     <div className="pila">
       <div className="fila envolver" style={{ gap: 8 }}>
         <input className="entrada" style={{ flex: 1, minWidth: 200 }} placeholder="Buscar insumo…" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
-        <button className="btn btn-suave" onClick={() => setAjuste('nuevo')}>＋ Agregar insumo a una ubicación</button>
+        <button className="btn btn-suave" onClick={() => { setInsumoNuevo(''); if (esCeo) setOrganizar(true); else setAjuste('nuevo'); }}>＋ Agregar insumo a una ubicación</button>
       </div>
       {Object.entries(UBICACIONES).map(([u, nombre]) => {
         const xs = filas.filter((x) => x.ubicacion === u);
@@ -68,15 +71,17 @@ function Saldos({ sede }: { sede: string }) {
           </div>
         );
       })}
-      {ajuste && <Ajuste sede={sede} saldo={ajuste === 'nuevo' ? null : ajuste} onCerrar={() => setAjuste(null)} />}
+      {organizar && <OrganizarInsumos sede={sede} onCerrar={() => setOrganizar(false)}
+        onCantidad={(id) => { setOrganizar(false); setInsumoNuevo(id); setAjuste('nuevo'); }} />}
+      {ajuste && <Ajuste sede={sede} saldo={ajuste === 'nuevo' ? null : ajuste} insumoInicial={insumoNuevo} onCerrar={() => setAjuste(null)} />}
     </div>
   );
 }
 
-export function Ajuste({ sede, saldo, reporte, onCerrar }: { sede: string; saldo: any | null; reporte?: { id: string; conteo: number }; onCerrar: () => void }) {
+export function Ajuste({ sede, saldo, insumoInicial, reporte, onCerrar }: { sede: string; saldo: any | null; insumoInicial?: string; reporte?: { id: string; conteo: number }; onCerrar: () => void }) {
   const aviso = useAviso();
   const [ubic, setUbic] = useState(saldo?.ubicacion ?? 'bodega');
-  const [insumo, setInsumo] = useState(saldo?.insumo_id ?? '');
+  const [insumo, setInsumo] = useState(saldo?.insumo_id ?? insumoInicial ?? '');
   const { datos: insumos } = useConsulta('ins-ajuste', () => q<any[]>(sb.from('insumos').select('id, nombre, unidad').eq('activo', true).order('nombre')), []);
   const unidad = saldo?.unidad ?? insumos?.find((i) => i.id === insumo)?.unidad ?? '';
   const [nuevo, setNuevo] = useState(reporte ? String(reporte.conteo / factor(unidad || 'und')) : '');
@@ -195,7 +200,7 @@ function Conteos({ sede }: { sede: string }) {
 function Insumos() {
   const aviso = useAviso();
   const [f, setF] = useState({ nombre: '', unidad: 'und', categoria: 'aseo' });
-  const { datos } = useConsulta('insumos-admin', () => q<any[]>(sb.from('insumos').select('id, codigo, nombre, unidad, categoria, activo').order('categoria').order('nombre')), []);
+  const { datos } = useConsulta('insumos-admin', () => q<any[]>(sb.from('insumos').select('id, codigo, nombre, unidad, categoria, activo, categorias_insumo(nombre)').order('categoria').order('nombre')), []);
   async function crear() {
     try {
       const codigo = f.nombre.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -220,7 +225,7 @@ function Insumos() {
       <div className="tarjeta">
         {(datos ?? []).map((i) => (
           <div key={i.id} className="fila entre linea" style={{ opacity: i.activo ? 1 : 0.5 }}>
-            <span><b>{i.nombre}</b> <span className="texto-sec">· {i.categoria} · {i.unidad}</span></span>
+            <span><b>{i.nombre}</b> <span className="texto-sec">· {i.categorias_insumo?.nombre ?? i.categoria} · {i.unidad}</span></span>
             <button className="enlace" onClick={() => guardar(sb.from('insumos').update({ activo: !i.activo }).eq('id', i.id)).catch((e) => alert(e.message))}>{i.activo ? 'Desactivar' : 'Activar'}</button>
           </div>
         ))}

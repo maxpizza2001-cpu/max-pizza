@@ -211,6 +211,21 @@ button, input, select, textarea { font: inherit; }
   .pedido-caja-ver { display: block; position: sticky; bottom: 0; z-index: 5; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); }
 }
 
+/* Organizar insumos */
+.org-lista { max-height: 46vh; overflow-y: auto; background: var(--blanco); border: 1px solid var(--borde); border-radius: 14px; }
+.org-fila { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 8px 14px; cursor: pointer; }
+.org-lista .org-fila + .org-fila { border-top: 1px solid var(--borde); }
+.org-fila input { width: 24px; height: 24px; flex: none; accent-color: var(--mostaza); cursor: pointer; }
+.org-fila.marcada { background: #FDF3DC; }
+.org-todos { min-height: 44px; padding-block: 2px; }
+.org-nombre { flex: 1; min-width: 0; display: grid; }
+.org-nombre .texto-sec { font-size: 13px; }
+.org-cant { font-weight: 700; white-space: nowrap; }
+.org-pie { display: grid; gap: 8px; }
+.org-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.org-cats .opcion { min-height: 64px; align-content: center; }
+.org-cats .opcion b { font-size: 16px; }
+
 /* Personal de uno o dos sabores */
 .modo-pizza { min-height: 150px; align-content: center; }
 .modo-pizza:hover:not(:disabled) { border-color: var(--mostaza); }
