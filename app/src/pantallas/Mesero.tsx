@@ -5,6 +5,7 @@ import { encolar, esFaltaDeSenal } from '../lib/cola';
 import { aComanda, pitar, useCatalogo, useComandas, useEnVivo, useGuardado, type Comanda, type LineaCarrito } from '../lib/datos';
 import { Resumen, sumar, TarjetaComanda, totalCarrito, Ventana } from '../componentes/Piezas';
 import { ElegirOpciones, sumarConOpciones, useOpciones } from '../componentes/SelectorCaja';
+import { useOfertaMitades, VentanaPersonal } from '../componentes/MitadMitad';
 import { MisTareas } from '../componentes/MisTareas';
 import { MiTurno } from '../componentes/MiTurno';
 import { useAbrir } from '../lib/abrir';
@@ -110,7 +111,7 @@ function Mesas({ sede, onAbrir }: { sede: string; onAbrir: (n: number) => void }
 
 // ───────── Una mesa: cuenta, lo que está listo, tomar pedido ─────────
 function DetalleMesa({ sede, numero, onVolver }: { sede: string; numero: number; onVolver: () => void }) {
-  const productos = useCatalogo(sede).filter((p) => !p.es_mitades);
+  const productos = useCatalogo(sede);
   const [cuenta, setCuenta] = useState<null | { id: string; estado: string; total: number; pagado: number }>(null);
   const [envios, setEnvios] = useState<{ numero: number; enviado_en: string; comandas: Comanda[]; sueltas: { id: string; cantidad: number; producto: string; estado: string; observacion: string | null }[] }[]>([]);
   const [tomando, setTomando] = useState(false);
@@ -200,7 +201,7 @@ function DetalleMesa({ sede, numero, onVolver }: { sede: string; numero: number;
       {tomando && (
         <div className="tarjeta pila">
           <h2>{cuenta ? 'Agregar a la cuenta' : 'Nuevo pedido'}</h2>
-          <Catalogo productos={productos} lineas={b.lineas} onCambio={(l) => setB({ ...b, lineas: l })} />
+          <Catalogo sede={sede} productos={productos} lineas={b.lineas} onCambio={(l) => setB({ ...b, lineas: l })} />
           <Resumen productos={productos} carrito={b.lineas} onCambio={(l) => setB({ ...b, lineas: l })} conObservaciones />
           {b.pendiente && <div className="aviso">Pendiente de envío: no se pudo confirmar. Al reintentar no se duplica.</div>}
           {error && <div className="error">{error}</div>}
@@ -252,7 +253,10 @@ function DetalleMesa({ sede, numero, onVolver }: { sede: string; numero: number;
 const GRUPOS = [['pizza', '🍕 Pizzas'], ['rapida', '🍔 Comidas rápidas'], ['bebida', '🥤 Bebidas']] as const;
 const sinTilde = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-function Catalogo({ productos, lineas, onCambio }: { productos: ReturnType<typeof useCatalogo>; lineas: LineaCarrito[]; onCambio: (l: LineaCarrito[]) => void }) {
+function Catalogo({ sede, productos: todos, lineas, onCambio }: { sede: string; productos: ReturnType<typeof useCatalogo>; lineas: LineaCarrito[]; onCambio: (l: LineaCarrito[]) => void }) {
+  const productos = todos.filter((p) => !p.es_mitades);
+  const { info, conMitades } = useOfertaMitades(sede, todos);
+  const [personal, setPersonal] = useState<null | { inicial?: string; dos?: boolean }>(null);
   const [tipo, setTipo] = useState<'pizza' | 'rapida' | 'bebida'>('pizza');
   const [sub, setSub] = useState('');
   const [buscar, setBuscar] = useState('');
@@ -265,8 +269,10 @@ function Catalogo({ productos, lineas, onCambio }: { productos: ReturnType<typeo
   const visibles = q ? productos.filter((p) => { const t = sinTilde(p.nombre + ' ' + (p.categoria ?? '')); return q.split(/\s+/).every((w) => t.includes(w)); })
     : delTipo.filter((p) => (p.categoria || 'Otros') === subActiva);
   const nItems = lineas.reduce((t, l) => t + l.cantidad, 0);
+  const nMitades = lineas.filter((l) => l.mitad_a).reduce((t, l) => t + l.cantidad, 0);
   const tocar = (p: (typeof productos)[number]) => {
-    if (opciones.get(p.id)?.length) setEligiendo(p);
+    if (p.formato === 'personal' && conMitades) setPersonal({ inicial: p.id });
+    else if (opciones.get(p.id)?.length) setEligiendo(p);
     else onCambio(sumar(lineas, p.id));
   };
   return (
@@ -291,6 +297,14 @@ function Catalogo({ productos, lineas, onCambio }: { productos: ReturnType<typeo
       )}
       {q && <div className="texto-sec">{visibles.length ? `${visibles.length} resultado${visibles.length === 1 ? '' : 's'}` : `No hay productos con "${buscar.trim()}"`}</div>}
       <div className="rejilla-prod">
+        {conMitades && visibles.some((p) => p.formato === 'personal') && (
+          <button className={'prod prod-mitades' + (nMitades ? ' elegido' : '')} onClick={() => setPersonal({ dos: true })}>
+            {nMitades > 0 && <span className="prod-cuenta">×{nMitades}</span>}
+            <span className="prod-foto">◐</span>
+            <span className="prod-nombre">Personal mitad y mitad</span>
+            <span className="prod-pie"><span>Dos sabores</span><span className="texto-sec">Elegir ›</span></span>
+          </button>
+        )}
         {visibles.map((p) => {
           const enCarrito = lineas.filter((l) => l.producto_id === p.id).reduce((t, l) => t + l.cantidad, 0);
           const agotado = p.disponible !== null && p.disponible - enCarrito <= 0;
@@ -312,9 +326,11 @@ function Catalogo({ productos, lineas, onCambio }: { productos: ReturnType<typeo
       {nItems > 0 && (
         <button className="btn btn-negro btn-ancho" style={{ position: 'sticky', bottom: 'calc(env(safe-area-inset-bottom) + 92px)', zIndex: 5, boxShadow: '0 6px 18px rgba(0,0,0,.25)' }}
           onClick={() => document.getElementById('pedido-mesero')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-          🧾 Ver pedido · {nItems} {nItems === 1 ? 'producto' : 'productos'} · {plata(totalCarrito(lineas, productos))}
+          🧾 Ver pedido · {nItems} {nItems === 1 ? 'producto' : 'productos'} · {plata(totalCarrito(lineas, todos))}
         </button>
       )}
+      {personal && info && <VentanaPersonal inicial={personal.inicial} empezarEnDos={personal.dos} productos={todos} lineas={lineas} opciones={opciones} info={info}
+        onCerrar={() => setPersonal(null)} onCambio={onCambio} />}
       {eligiendo && <ElegirOpciones p={eligiendo} opciones={opciones.get(eligiendo.id) ?? []} onCerrar={() => setEligiendo(null)}
         onAgregar={(o) => { onCambio(sumarConOpciones(lineas, eligiendo.id, o)); setEligiendo(null); }} />}
       <div id="pedido-mesero" />

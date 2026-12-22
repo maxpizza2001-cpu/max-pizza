@@ -5,7 +5,7 @@ import { sb } from '../lib/supabase';
 import { plata } from '../lib/formato';
 import { emojiProducto, type LineaCarrito, type Producto } from '../lib/datos';
 import { sumar, Ventana } from './Piezas';
-import { useMitades, VentanaPersonal } from './MitadMitad';
+import { useOfertaMitades, VentanaPersonal } from './MitadMitad';
 
 export type Opcion = { id: string; nombre: string; precio_extra: number };
 export type Opciones = Map<string, Opcion[]>;
@@ -51,9 +51,7 @@ export function SelectorCaja({ sede, productos: todos, lineas, opciones, onCambi
   sede: string; productos: Producto[]; lineas: LineaCarrito[]; opciones: Opciones; onCambio: (l: LineaCarrito[]) => void;
 }) {
   const productos = todos.filter((p) => !p.es_mitades);
-  const mix = todos.find((p) => p.es_mitades);
-  const info = useMitades(sede);
-  const conMitades = !!info?.activa && !!mix && info.sabores.filter((s) => s.permite && s.disponible && Number(s.precio) > 0).length >= 2;
+  const { info, mix, conMitades } = useOfertaMitades(sede, todos);
   const [personal, setPersonal] = useState<null | { inicial?: string; dos?: boolean }>(null);
   const [tipo, setTipo] = useState<string | null>(null);
   const [sub, setSub] = useState<string | null>(null);

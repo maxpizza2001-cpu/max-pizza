@@ -22,6 +22,13 @@ export function useMitades(sede: string) {
   useEffect(() => { cargar(); }, [cargar]);
   return info;
 }
+/** Para Caja y Mesero: el producto de la modalidad y si se puede ofrecer en esta sede */
+export function useOfertaMitades(sede: string, productos: Producto[]) {
+  const info = useMitades(sede);
+  const mix = productos.find((p) => p.es_mitades);
+  const conMitades = !!info?.activa && !!mix && info.sabores.filter((s) => s.permite && s.disponible && Number(s.precio) > 0).length >= 2;
+  return { info, mix, conMitades };
+}
 // rpc() avisa "hubo un cambio" y recarga las pantallas: para solo leer se usa la llamada directa
 async function sinAviso<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await sb.rpc(fn, args);

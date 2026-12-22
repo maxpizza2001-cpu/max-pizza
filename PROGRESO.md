@@ -650,5 +650,5 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Precio, en el servidor (`mitades_precio`): por sede, el mayor (por defecto) · fijo · por combinación. Se configura en Catálogo → ½ Mitad y mitad, con qué sabores se combinan.
 - Inventario: usa primero la combinación ya armada (insumo `pers_mix_…`); si no hay, aparta 1 torta pequeña de Armado + media receta de armado de cada sabor. Se descuenta al empezar la comanda y se suelta al cancelar.
 - Caja: al tocar una personal, "¿Cómo desea su pizza?". Armado → Pizzas personales: un sabor o dos. Se lee "Pizza personal – Mitad X / Mitad Y" en pedido, cocina y cuenta.
-- No sale en tienda online, combos, comandas de papel ni Mesero (el Mesero sigue pidiendo personales de un sabor).
+- El Mesero la pide con la misma ventana (`VentanaPersonal`). No sale en tienda online, combos ni comandas de papel.
 - Pruebas 54/54; pantallas revisadas con servidor simulado. Falta: una venta real; hoy Armado tiene 0 tortas pequeñas (sin ellas no deja vender mitades); `receta_armado` de las personales solo tiene queso y salsa de ajo, faltan los ingredientes propios de cada sabor.

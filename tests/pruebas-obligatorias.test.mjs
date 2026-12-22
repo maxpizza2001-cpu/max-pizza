@@ -1709,7 +1709,9 @@ test('Personal mitad y mitad: arma o vende dos sabores, cobra según la regla y 
   assert.equal(Number(info.listas[0].disponible), 1); assert.equal(Number(info.tortas), 7);
   assert.ok(!(await b.q(`select * from sabores_armado($1, 'personales')`, [S])).some((x) => x.producto_id === mix), 'la modalidad no sale como sabor');
   await b.como(u.caja);
+  await b.como(u.mesero); assert.equal((await b.rpc('mitades_info', { p_sede: S })).activa, true);   // el Mesero tambien la pide
   const r2 = await mesa(8, L(2, haw, pol));   // 1 lista + 1 al momento
+  await b.como(u.caja);
   assert.deepEqual([await s('torta_pequena'), await s('queso')], [[7, 1], [q0 - 240, 80]]);
   assert.equal(Number((await b.rpc('mitades_info', { p_sede: S })).listas[0].disponible), 0);
   // cancelar suelta todo
