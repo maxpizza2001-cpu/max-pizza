@@ -1,6 +1,7 @@
 // Las 10 pruebas obligatorias del documento (sección 6) + flujos clave, contra la base real.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { nuevaBase, op } from './base.mjs';
 
 async function preparar(opciones) {
@@ -1533,4 +1534,56 @@ test('Limpieza de datos de prueba · solo CEO, pide BORRAR, limpia lo escogido y
   await b.como(u.caja);
   await b.rpc('cobrar_mostrador', { p_op: op(), p_sede: S, p_tipo: 'mostrador', p_lineas: JSON.stringify([linea(haw, 1)]), p_medio: 'efectivo' });
   assert.equal((await b.uno(`select count(*)::int n from cuentas`)).n, 1);
+});
+
+test('Pollo champiñones: armar 8 → Caja ve 8 → vender 1 → quedan 7 (y se corrige la receta que gastaba 10)', async () => {
+  const { b, S, u } = await preparar({ carta: true });
+  const pollo = await b.producto('Porción Pollo champiñones');
+  const correccion = readFileSync(new URL('../supabase/migrations/20261222000046_receta_pollo_champinones.sql', import.meta.url), 'utf8');
+  // lo que calcula Caja: existencias / lo que pide la receta vigente
+  const enCaja = async () => Number((await b.uno(`select floor(min(coalesce(s.disponible, 0) / d.cantidad)) n
+    from recetas r join receta_detalles d on d.receta_id = r.id
+    left join v_saldos s on s.sede_id = $2 and s.ubicacion = d.ubicacion and s.insumo_id = d.insumo_id
+    where r.producto_id = $1 and r.vigente`, [pollo, S])).n);
+  const vender = (n) => b.rpc('cobrar_mostrador', { p_op: op(), p_sede: S, p_tipo: 'mostrador', p_lineas: JSON.stringify([linea(pollo, n)]), p_medio: 'efectivo' });
+  const armar = async (n) => {
+    await b.como(u.armado);
+    const s = (await b.q(`select * from sabores_armado($1, 'rueda')`, [S])).find((x) => x.producto_id === pollo);
+    await b.rpc('registrar_armado', { p_op: op(), p_sede: S, p_tipo: 'rueda', p_resultado: s.insumo_id, p_cantidad: n, p_tortas: 0 });
+  };
+  const v = await b.insumo('porc_pollo');
+  await b.q(`update saldos_stock set fisico = 0, reservado = 0 where insumo_id = $1`, [v]);
+
+  // el error: con la receta en 10, las 8 porciones armadas no se ven
+  await b.como(u.admin);
+  await b.rpc('guardar_receta', { p_producto: pollo, p_detalles: JSON.stringify([{ insumo_id: v, cantidad: 10, ubicacion: 'armado' }]) });
+  await armar(8);
+  assert.equal(await enCaja(), 0);
+  // y un pedido abierto aparta 10 por cada porción
+  await armar(8);
+  await b.como(u.caja);
+  await vender(1);
+  assert.equal(Number((await b.saldo(S, 'armado', 'porc_pollo')).reservado), 10);
+
+  const movs = (await b.uno(`select count(*)::int n from movimientos_stock`)).n;
+  await b.db.exec(correccion);
+  await b.db.exec(correccion);   // dos veces: no cambia nada más
+  assert.equal((await b.uno(`select count(*)::int n from movimientos_stock`)).n, movs, 'no toca el historial');
+  assert.equal((await b.uno(`select count(*)::int n from recetas where producto_id = $1`, [pollo])).n, 3, 'conserva las versiones anteriores');
+  assert.equal(Number((await b.saldo(S, 'armado', 'porc_pollo')).reservado), 1);
+  assert.equal(await enCaja(), 15);
+
+  // la prueba del dueño, desde cero
+  await b.q(`update reservas_stock set estado = 'liberada' where insumo_id = $1`, [v]);
+  await b.q(`update saldos_stock set fisico = 0, reservado = 0 where insumo_id = $1`, [v]);
+  await armar(8);
+  assert.equal(await enCaja(), 8);
+  await b.como(u.caja);
+  await vender(1);
+  assert.equal(await enCaja(), 7);
+  // al entregar sale 1 de verdad y siguen quedando 7
+  const linea1 = (await b.uno(`select linea_pedido_id id from reservas_stock where insumo_id = $1 and estado = 'activa'`, [v])).id;
+  await b.q(`select consumir_linea($1)`, [linea1]);
+  assert.equal(Number((await b.saldo(S, 'armado', 'porc_pollo')).fisico), 7);
+  assert.equal(await enCaja(), 7);
 });

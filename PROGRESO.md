@@ -624,3 +624,9 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Parte 2 (aplicada, migración 043): Equipo y Sedes con Zona de eliminar (solo CEO). Sin historial se borra (integrante + su usuario; sede + mesas/estaciones/config); con historial se archiva (desactivado, sin accesos) y todo se conserva. Revisión en la base: vinculos(), equipo_/sede_revisar_eliminar, equipo_/sede_eliminar.
 - Parte 3 (aplicada, migración 044): Administración → 🧹 Datos de prueba (solo CEO). Ventas y Registros de caja: marcar, revisar qué se borra y borrar todo junto (borrar_prueba). Copia en respaldo_borrados (lote). Inventario no se toca. Al aplicar había 38 ventas y 2 cajas de prueba.
 - Pendiente: Parte 4 (Limpieza de datos de prueba con respaldo).
+
+## Corrección · Porción Pollo champiñones salía agotada en Caja — ✅ aplicada en Supabase (22 dic 2026)
+- Causa: su receta vigente (v2, guardada el 26 nov) gastaba 10 porciones de Armado por cada porción vendida. Armado y Caja sí usaban el mismo inventario (`porc_pollo`).
+- Migración 046: receta v3 con 1 porción (v1 y v2 se conservan) y las reservas de 2 pedidos abiertos pasaron de 30 a 3. Quedó 37 físicas, 3 apartadas, 34 disponibles.
+- Prueba nueva: armar 8 → 8 → vender 1 → 7. `npm test`: 51 de 51. Falta verlo en la pantalla de Caja.
+- Mismo error SIN tocar (pendiente del dueño): Personal Hawaiana y Personal Mexicana gastan 50; Porción Pepperoni (apagada) gasta 10.
