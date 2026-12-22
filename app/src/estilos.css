@@ -211,6 +211,20 @@ button, input, select, textarea { font: inherit; }
   .pedido-caja-ver { display: block; position: sticky; bottom: 0; z-index: 5; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); }
 }
 
+/* Personal de uno o dos sabores */
+.modo-pizza { min-height: 150px; align-content: center; }
+.modo-pizza:hover:not(:disabled) { border-color: var(--mostaza); }
+.modo-pizza:disabled, .opcion-caja:disabled { opacity: .4; cursor: default; }
+.opcion .modo-dibujo { font-size: 46px; line-height: 1.1; color: var(--mostaza-osc); }
+.prod-mitades { background: var(--negro); color: #fff; border-color: var(--negro); }
+.prod-mitades .prod-foto { background: var(--mostaza); color: var(--negro); font-size: 46px; }
+.prod-mitades .texto-sec { color: #D8D2C6; }
+.prod-mitades .prod-cuenta { background: var(--blanco); color: var(--negro); }
+.pizza-partida { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 12px; background: var(--blanco); border: 1px solid var(--borde); border-radius: 16px; padding: 12px; }
+.pizza-lado { font-family: 'Montserrat', sans-serif; font-weight: 800; font-size: 16px; line-height: 1.2; }
+.pizza-lado:first-child { text-align: right; }
+@media (max-width: 560px) { .pizza-partida { gap: 8px; padding: 10px; } .pizza-partida svg { width: 84px; height: 84px; } .pizza-lado { font-size: 13px; overflow-wrap: anywhere; } }
+
 /* Caja */
 .caja-columnas { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(380px, 1.3fr); gap: 16px; align-items: start; }
 @media (max-width: 900px) { .caja-columnas { grid-template-columns: 1fr; } }

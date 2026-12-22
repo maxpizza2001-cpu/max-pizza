@@ -277,9 +277,9 @@ function Combos({ sede, sedes }: { sede: string; sedes: Sede[] }) {
   const { datos } = useConsulta('tienda-combos', async () => {
     const [combos, prods] = await Promise.all([
       q<any[]>(sb.from('combos').select('*, combo_items(id, cantidad, producto_id, productos(nombre))').or(`sede_id.is.null,sede_id.eq.${sede}`).order('orden').order('nombre')),
-      q<any[]>(sb.from('productos_sede').select('producto_id, precio, online, productos(nombre, activo)').eq('sede_id', sede)),
+      q<any[]>(sb.from('productos_sede').select('producto_id, precio, online, productos(nombre, activo, es_mitades)').eq('sede_id', sede)),
     ]);
-    const lista = prods.filter((p) => p.productos?.activo).map((p) => ({ id: p.producto_id, nombre: p.productos.nombre, precio: Number(p.precio), online: p.online }))
+    const lista = prods.filter((p) => p.productos?.activo && !p.productos.es_mitades).map((p) => ({ id: p.producto_id, nombre: p.productos.nombre, precio: Number(p.precio), online: p.online }))
       .sort((a, b) => a.nombre.localeCompare(b.nombre));
     return { combos, prods: lista };
   }, [sede], ['combos', 'combo_items']);

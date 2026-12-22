@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useCapa } from '../lib/atras';
 import { plata } from '../lib/formato';
 import { imprimirTicket } from '../lib/imprimir';
-import { emojiProducto, minutosDesde, nombreDestino, useAhora, type Comanda, type LineaCarrito, type Producto } from '../lib/datos';
+import { emojiProducto, leerLinea, minutosDesde, nombreDestino, useAhora, type Comanda, type LineaCarrito, type Producto } from '../lib/datos';
 
 // ───────── Ventana (hoja que sube en celular, centrada en computador) ─────────
 export function Ventana({ titulo, onCerrar, children, ancho = 560 }: { titulo: string; onCerrar: () => void; children: ReactNode; ancho?: number }) {
@@ -72,12 +72,13 @@ export function Resumen({ productos, carrito, onCambio, conObservaciones = false
     <div>
       {carrito.map((l, i) => {
         const p = productos.find((x) => x.id === l.producto_id);
+        const leida = leerLinea(p?.nombre ?? 'Producto', l.observacion, !!l.mitad_a);
         return (
           <div key={i} className="linea">
             <div className="fila" style={{ gap: 8 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700 }}>{p?.nombre ?? 'Producto'} <span className="txt-mostaza">×{l.cantidad}</span></div>
-                {l.observacion && <div className="texto-sec" style={{ fontSize: 13 }}>“{l.observacion}”</div>}
+                <div style={{ fontWeight: 700 }}>{leida.nombre} <span className="txt-mostaza">×{l.cantidad}</span></div>
+                {leida.observacion && <div className="texto-sec" style={{ fontSize: 13 }}>“{leida.observacion}”</div>}
               </div>
               <div className="contador">
                 <button onClick={() => cambiar(i, { cantidad: l.cantidad - 1 })} aria-label="Quitar uno">−</button>

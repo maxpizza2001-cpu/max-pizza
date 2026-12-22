@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { rpc, sb } from '../../lib/supabase';
 import { hora, plata } from '../../lib/formato';
 import { Ventana } from '../../componentes/Piezas';
+import { MitadMitadAdmin } from './MitadMitadAdmin';
 import { guardar, q, Titulo, UBICACIONES, useAviso, useConsulta, type Sede, type SedeSel } from './comun';
 
 const FORMATOS: Record<string, string> = { porcion: 'Porción', personal: 'Personal', unidad: 'Unidad' };
@@ -18,7 +19,7 @@ type Cat = { id: string; nombre: string; tipo: string };
 export function Catalogo({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
   const aviso = useAviso();
   const [editar, setEditar] = useState<string | 'nuevo' | null>(null);
-  const [herramienta, setHerramienta] = useState<'' | 'precios' | 'copiar' | 'ordenar' | 'importar'>('');
+  const [herramienta, setHerramienta] = useState<'' | 'precios' | 'copiar' | 'ordenar' | 'importar' | 'mitades'>('');
   const [buscar, setBuscar] = useState('');
   const [fCat, setFCat] = useState('');
   const [fEst, setFEst] = useState('');
@@ -28,7 +29,7 @@ export function Catalogo({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
   const { datos, error } = useConsulta('catalogo', async () => {
     const [cats, prods, precios] = await Promise.all([
       q<Cat[]>(sb.from('categorias').select('id, nombre, tipo').order('orden')),
-      q<Prod[]>(sb.from('productos').select('id, nombre, categoria_id, formato, estacion, activo, foto_url, destacado, orden, descripcion').order('orden').order('nombre')),
+      q<Prod[]>(sb.from('productos').select('id, nombre, categoria_id, formato, estacion, activo, foto_url, destacado, orden, descripcion').eq('es_mitades', false).order('orden').order('nombre')),
       q<PS[]>(sb.from('productos_sede').select('producto_id, sede_id, precio, disponible, online')),
     ]);
     return { cats, prods, precios };
@@ -80,6 +81,7 @@ export function Catalogo({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
         <button className="btn btn-suave" onClick={() => setHerramienta('copiar')} disabled={sedes.length < 2}>⇄ Copiar precios entre sedes</button>
         <button className="btn btn-suave" onClick={() => setHerramienta('ordenar')}>↕ Ordenar la tienda</button>
         <button className="btn btn-suave" onClick={() => setHerramienta('importar')}>📥 Cargar desde Excel</button>
+        <button className="btn btn-suave" onClick={() => setHerramienta('mitades')}>½ Mitad y mitad</button>
       </div>
 
       <div className="tarjeta pila" style={{ gap: 10 }}>
@@ -99,6 +101,7 @@ export function Catalogo({ sede, sedes }: { sede: SedeSel; sedes: Sede[] }) {
           <b style={{ color: 'var(--negro)' }}>{lista.length}</b> {lista.length === 1 ? 'producto' : 'productos'} en pantalla · {datos?.prods.length ?? 0} registrados · {activos} activos
         </div>
       </div>
+      {herramienta === 'mitades' && <MitadMitadAdmin sedes={sedes} sedeInicial={fSede} onCerrar={() => setHerramienta('')} />}
       {aviso.vista}
       {error && <div className="error">{error}</div>}
       {datos && lista.length === 0 && <div className="texto-sec">No hay productos con esos filtros.</div>}

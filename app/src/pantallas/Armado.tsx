@@ -8,6 +8,7 @@ import { Traslado } from './Rapidas';
 import { useComandas } from '../lib/datos';
 import { AlarmaCocina } from '../componentes/AlarmaCocina';
 import { TarjetaComanda, Ventana } from '../componentes/Piezas';
+import { ElegirMitades, useMitades, type SaborMitad } from '../componentes/MitadMitad';
 import type { Saldo } from '../componentes/Inventario';
 import { useAbrir } from '../lib/abrir';
 
@@ -57,7 +58,8 @@ export function Armado({ sede, perfil }: { sede: string; perfil: string }) {
   const [retirar, setRetirar] = useState<null | { codigo?: string }>(null);
   const { saldos, de } = useSaldos(sede, ['armado', 'tortas']);
   const porciones = saldos.filter((s) => s.ubicacion === 'armado' && s.insumo_codigo.startsWith('porc_'));
-  const personales = saldos.filter((s) => s.ubicacion === 'armado' && s.insumo_codigo.startsWith('pers_'));
+  const personales = saldos.filter((s) => s.ubicacion === 'armado' && s.insumo_codigo.startsWith('pers_') && (!s.insumo_codigo.startsWith('pers_mix_') || s.disponible > 0));
+  const mitades = useMitades(sede);
   const rueda = useSaboresCatalogo(sede, 'rueda');
   const pers = useSaboresCatalogo(sede, 'personales');
   const ingredientes = saldos.filter((s) => s.ubicacion === 'armado' && !/^(porc|pers|torta)_/.test(s.insumo_codigo));
@@ -103,7 +105,8 @@ export function Armado({ sede, perfil }: { sede: string; perfil: string }) {
       </>}
 
       {pestana === 'personales' && <>
-        <RegistrarArmado sede={sede} tipo="personales" sabores={delCatalogo(pers, personales)} tortas={pequenas?.disponible ?? 0} />
+        <RegistrarArmado sede={sede} tipo="personales" sabores={delCatalogo(pers, personales.filter((s) => !s.insumo_codigo.startsWith('pers_mix_')))}
+          mitades={mitades?.activa ? mitades.sabores.filter((s) => s.permite && s.disponible) : []} tortas={pequenas?.disponible ?? 0} />
         <h2>Personales disponibles</h2>
         <div className="rejilla-saldos">{personales.map((s) => <TarjetaSaldo key={s.insumo_id} s={{ ...s, insumo: sabor(s.insumo) }} />)}</div>
       </>}
@@ -128,11 +131,15 @@ export function Armado({ sede, perfil }: { sede: string; perfil: string }) {
   );
 }
 
-function RegistrarArmado({ sede, tipo, sabores, tortas, codigoInicial, tarea, onListo }: {
+function RegistrarArmado({ sede, tipo, sabores, mitades = [], tortas, codigoInicial, tarea, onListo }: {
   sede: string; tipo: 'rueda' | 'personales'; sabores: { insumo_id: string; insumo_codigo: string; insumo: string; disponible: number }[];
-  tortas: number; codigoInicial?: string; tarea?: string; onListo?: () => void;
+  mitades?: SaborMitad[]; tortas: number; codigoInicial?: string; tarea?: string; onListo?: () => void;
 }) {
   const [elegido, setElegido] = useState('');
+  const [dos, setDos] = useState(false);   // personal de dos sabores
+  const [a, setA] = useState('');
+  const [b, setB] = useState('');
+  const nombreDe = (id: string) => mitades.find((x) => x.id === id)?.sabor ?? '';
   const [buscar, setBuscar] = useState('');
   const [porciones, setPorciones] = useState<4 | 8>(8);
   const [cantidad, setCantidad] = useState('1');
@@ -152,12 +159,15 @@ function RegistrarArmado({ sede, tipo, sabores, tortas, codigoInicial, tarea, on
   const n = tipo === 'rueda' ? porciones : Number(cantidad || 0);
   const bases = Number(usadas.replace(',', '.') || 0);
 
+  const que = dos ? (a && b ? `Mitad ${nombreDe(a)} / Mitad ${nombreDe(b)}` : '') : s ? sabor(s.insumo) : '';
+
   async function guardar() {
     setMsg({}); setEnviando(true);
     try {
-      await rpc('registrar_armado', { p_op: op, p_sede: sede, p_tipo: tipo, p_resultado: elegido, p_cantidad: n, p_tortas: bases });
+      if (dos) await rpc('registrar_armado_mitades', { p_op: op, p_sede: sede, p_a: a, p_b: b, p_cantidad: n, p_tortas: bases });
+      else await rpc('registrar_armado', { p_op: op, p_sede: sede, p_tipo: tipo, p_resultado: elegido, p_cantidad: n, p_tortas: bases });
       if (tarea) await rpc('tarea_completar', { p_tarea: tarea }).catch(() => undefined);
-      setMsg({ ok: `✓ ${n} ${tipo === 'rueda' ? 'porciones' : 'personales'} de ${sabor(s!.insumo)} registradas` });
+      setMsg({ ok: `✓ ${n} ${tipo === 'rueda' ? 'porciones' : 'personales'} de ${que} registradas` });
       setOp(nuevaOperacion()); onListo?.();
     } catch (e) { setMsg({ error: (e as Error).message }); setOp(nuevaOperacion()); }
     setEnviando(false);
@@ -168,6 +178,16 @@ function RegistrarArmado({ sede, tipo, sabores, tortas, codigoInicial, tarea, on
   return (
     <div className="tarjeta pila">
       <h2>{tipo === 'rueda' ? 'Registrar rueda' : 'Registrar personales'}</h2>
+      {mitades.length >= 2 && (
+        <div className="fila" style={{ gap: 8 }}>
+          <button className={'opcion' + (!dos ? ' activa' : '')} aria-pressed={!dos} onClick={() => setDos(false)}><b>Un solo sabor</b><span>Toda la pizza igual</span></button>
+          <button className={'opcion' + (dos ? ' activa' : '')} aria-pressed={dos} onClick={() => setDos(true)}><b>Dos sabores</b><span>Mitad y mitad</span></button>
+        </div>
+      )}
+      {dos ? <>
+        <ElegirMitades sabores={mitades} a={a} b={b} onA={setA} onB={setB} />
+        <div className="aviso">Regístralas aquí solo si las dejas listas por adelantado. Las que ya pidieron se descuentan solas en 🍕 Pedidos.</div>
+      </> : <>
       <div className="texto-sec" style={{ fontWeight: 700 }}>Elige el sabor</div>
       {sabores.length > 6 && <input className="entrada" placeholder="🔍 Buscar sabor…" value={buscar} onChange={(e) => setBuscar(e.target.value)} />}
       {!sabores.length && <div className="aviso">No hay pizzas activas en el Catálogo (categoría Pizzas). Actívalas en Administración → Catálogo.</div>}
@@ -178,6 +198,7 @@ function RegistrarArmado({ sede, tipo, sabores, tortas, codigoInicial, tarea, on
           </button>
         ))}
       </div>
+      </>}
       {tipo === 'rueda' ? (
         <div className="fila" style={{ gap: 8 }}>
           <button className={'opcion' + (porciones === 4 ? ' activa' : '')} onClick={() => setPorciones(4)}><b>½ rueda</b><span>4 porciones</span></button>
@@ -198,8 +219,8 @@ function RegistrarArmado({ sede, tipo, sabores, tortas, codigoInicial, tarea, on
       {bases > tortas && <div className="aviso">Tienes {cant(tortas, 'torta')} en Armado. Coge más tortas de Producción antes de registrar.</div>}
       {msg.error && <div className="error">{msg.error}</div>}
       {msg.ok && <div className="ok">{msg.ok}</div>}
-      <button className="btn btn-principal btn-ancho btn-grande" disabled={!elegido || !n || enviando} onClick={guardar}>
-        {enviando ? 'Guardando…' : s ? `Registrar ${n} ${tipo === 'rueda' ? 'porciones' : 'personales'} de ${sabor(s.insumo)}` : 'Elige el sabor'}
+      <button className="btn btn-principal btn-ancho btn-grande" disabled={!que || !n || enviando} onClick={guardar}>
+        {enviando ? 'Guardando…' : que ? `Registrar ${n} ${tipo === 'rueda' ? 'porciones' : 'personales'} de ${que}` : dos ? 'Elige los dos sabores' : 'Elige el sabor'}
       </button>
     </div>
   );

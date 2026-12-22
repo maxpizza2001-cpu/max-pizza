@@ -274,7 +274,8 @@ test('9 · Administración crea una tercera sede con mesas, estaciones, saldos y
       (select count(*)::int from reglas_stock where sede_id = $1) reglas,
       (select count(*)::int from productos_sede where sede_id = $1) productos`, [norte]);
   const p = await b.uno(`select count(*)::int reglas from reglas_stock where sede_id = $1`, [S]);
-  assert.deepEqual(n, { mesas: 8, estaciones: 3, ubicaciones: 6, reglas: p.reglas, productos: 16 });
+  assert.deepEqual(n, { mesas: 8, estaciones: 3, ubicaciones: 6, reglas: p.reglas, productos: 17 });   // 16 + la personal mitad y mitad
+  assert.equal((await b.uno(`select ps.online from productos_sede ps join productos p on p.id = ps.producto_id where p.es_mitades and ps.sede_id = $1`, [norte])).online, false, 'la modalidad no sale en la tienda online');
 
   // Se asigna un mesero; su Mesa 02 es distinta de la Mesa 02 de Principal
   const meseroNorte = await b.usuario('MeseroNorte', [[norte, 'mesero']]);
@@ -303,7 +304,7 @@ test('10 · Caja no puede cambiar precios ni ajustar stock; Administración sí 
   await assert.rejects(b.rpc('ajustar_stock', { p_op: op(), p_sede: S, p_ubicacion: 'armado', p_insumo: queso, p_nuevo: 4000, p_motivo: '' }), /motivo/);
   await b.rpc('cambiar_precio', { p_producto: haw, p_sede: S, p_precio: 7500 });
   await b.rpc('ajustar_stock', { p_op: op(), p_sede: S, p_ubicacion: 'armado', p_insumo: queso, p_nuevo: 4000, p_motivo: 'Conteo físico' });
-  const h = await b.uno(`select precio_ant::float, precio_nuevo::float, perfil_id from precios_historial`);
+  const h = await b.uno(`select precio_ant::float, precio_nuevo::float, perfil_id from precios_historial where producto_id = $1`, [haw]);
   assert.deepEqual(h, { precio_ant: 7000, precio_nuevo: 7500, perfil_id: u.admin });
   const m = await b.uno(`select saldo_ant::float, saldo_nuevo::float, motivo, perfil_id from movimientos_stock where tipo = 'ajuste' and motivo = 'Conteo físico'`);
   assert.deepEqual(m, { saldo_ant: 5000, saldo_nuevo: 4000, motivo: 'Conteo físico', perfil_id: u.admin });
@@ -1657,4 +1658,87 @@ test('Adicionales con precio: se cobran en mesa y mostrador con el precio del se
   await b.q(`update producto_opciones set activo = false where id = $1`, [queso.id]);
   await assert.rejects(mal(per), /adicional/);
   assert.equal((await b.uno(`select count(*)::int n from pedidos`)).n, n0);
+});
+
+test('Personal mitad y mitad: arma o vende dos sabores, cobra según la regla y gasta media receta de cada uno', async () => {
+  const { b, S, u } = await preparar({ carta: true });
+  await b.db.exec(readFileSync(new URL('../supabase/migrations/20261223000049_personales_mitad_y_mitad.sql', import.meta.url), 'utf8'));   // se puede correr dos veces
+  const haw = await b.producto('Personal Hawaiana'), pol = await b.producto('Personal Pollo champiñones'), mex = await b.producto('Personal Mexicana');
+  const mix = (await b.uno(`select id from productos where es_mitades`)).id;
+  // recetas y precios distintos por sabor, para ver que de verdad toma la mitad de cada una
+  const [queso, salsa, piHaw, piPol] = [await b.insumo('queso'), await b.insumo('salsa_ajo'), await b.insumo('pers_hawaiana'), await b.insumo('pers_pollo')];
+  await b.q(`update receta_armado set cantidad = 100 where resultado_id = $1 and insumo_id = $2`, [piHaw, queso]);
+  await b.q(`update receta_armado set cantidad = 60 where resultado_id = $1 and insumo_id = $2`, [piPol, queso]);
+  await b.q(`delete from receta_armado where resultado_id = $1 and insumo_id = $2`, [piPol, salsa]);
+  await b.q(`update productos_sede set precio = 15000 where producto_id = $1`, [haw]);
+  await b.q(`update productos_sede set precio = 18000 where producto_id = $1`, [pol]);
+  const s = async (c) => { const x = await b.saldo(S, 'armado', c); return [Number(x?.fisico ?? 0), Number(x?.reservado ?? 0)]; };
+  await b.como(u.tortas); await b.q(`update saldos_stock set fisico = 10 where insumo_id = $1 and ubicacion_id = ubicacion_id($2, 'armado')`, [await b.insumo('torta_pequena'), S]);
+  await b.q(`select stock_fila(ubicacion_id($2, 'armado'), $1)`, [await b.insumo('torta_pequena'), S]);
+  await b.q(`update saldos_stock set fisico = 10 where insumo_id = $1 and ubicacion_id = ubicacion_id($2, 'armado')`, [await b.insumo('torta_pequena'), S]);
+  const q0 = (await s('queso'))[0], a0 = (await s('salsa_ajo'))[0], h0 = await s('pers_hawaiana'), p0 = await s('pers_pollo');
+  const L = (cantidad, a, c, mas = {}) => ({ producto_id: mix, cantidad, mitad_a: a, mitad_b: c, ...mas });
+  const mesa = (n, ...ls) => b.rpc('enviar_pedido_mesa', { p_op: op(), p_sede: S, p_mesa: n, p_lineas: JSON.stringify(ls) });
+
+  // 1) Pedido sin ninguna armada: se hace al momento
+  await b.como(u.caja);
+  const r = await mesa(7, L(2, haw, pol, { observacion: 'sin orégano', extra: -9000 }));
+  let l = await b.uno(`select * from lineas_pedido where pedido_id = $1`, [r.pedido_id]);
+  assert.equal(Number(l.precio_unit), 18000, 'cobra el mayor, no la suma ni lo que diga la pantalla');
+  assert.equal(l.observacion, 'Mitad Hawaiana / Mitad Pollo champiñones · sin orégano');
+  assert.deepEqual([l.mitad_a, l.mitad_b, l.producto_id], [haw, pol, mix]);
+  assert.deepEqual(await s('torta_pequena'), [10, 2]);
+  assert.deepEqual(await s('queso'), [q0, 2 * (50 + 30)]);
+  assert.deepEqual(await s('salsa_ajo'), [a0, 2 * 15]);
+  assert.deepEqual([await s('pers_hawaiana'), await s('pers_pollo')], [h0, p0], 'no toca las personales de un solo sabor');
+  // la prepara el armador: descuenta una sola vez
+  const com = await b.uno(`select c.id, e.codigo from comandas c join estaciones e on e.id = c.estacion_id where c.pedido_id = $1`, [r.pedido_id]);
+  assert.equal(com.codigo, 'armado');
+  await b.como(u.armado);
+  await b.rpc('comanda_estado', { p_comanda: com.id, p_estado: 'en_preparacion' });
+  await b.rpc('comanda_estado', { p_comanda: com.id, p_estado: 'lista' });
+  assert.deepEqual(await s('torta_pequena'), [8, 0]);
+  assert.deepEqual(await s('queso'), [q0 - 160, 0]);
+  assert.deepEqual(await s('salsa_ajo'), [a0 - 30, 0]);
+
+  // 2) Armado deja una lista (en el otro orden): la siguiente venta usa esa y no vuelve a gastar ingredientes
+  const o = op(), arg = { p_op: o, p_sede: S, p_a: pol, p_b: haw, p_cantidad: 1, p_tortas: 1 };
+  await b.rpc('registrar_armado_mitades', arg); await b.rpc('registrar_armado_mitades', arg);   // doble toque
+  assert.deepEqual([await s('torta_pequena'), await s('queso')], [[7, 0], [q0 - 240, 0]]);
+  let info = await b.rpc('mitades_info', { p_sede: S });
+  assert.equal(Number(info.listas[0].disponible), 1); assert.equal(Number(info.tortas), 7);
+  assert.ok(!(await b.q(`select * from sabores_armado($1, 'personales')`, [S])).some((x) => x.producto_id === mix), 'la modalidad no sale como sabor');
+  await b.como(u.caja);
+  const r2 = await mesa(8, L(2, haw, pol));   // 1 lista + 1 al momento
+  assert.deepEqual([await s('torta_pequena'), await s('queso')], [[7, 1], [q0 - 240, 80]]);
+  assert.equal(Number((await b.rpc('mitades_info', { p_sede: S })).listas[0].disponible), 0);
+  // cancelar suelta todo
+  l = await b.uno(`select id from lineas_pedido where pedido_id = $1`, [r2.pedido_id]);
+  await b.rpc('cancelar_linea', { p_linea: l.id, p_motivo: 'prueba' });
+  assert.deepEqual([await s('torta_pequena'), await s('queso')], [[7, 0], [q0 - 240, 0]]);
+
+  // 3) Reglas de cobro
+  const guardar = (regla, tarifa, precios = [], activa = true, sabores = [haw, pol, mex]) => b.rpc('mitades_guardar', { p_sede: S, p_activa: activa, p_regla: regla, p_tarifa: tarifa, p_precios: JSON.stringify(precios), p_sabores: `{${sabores}}` });
+  await assert.rejects(guardar('tarifa', 17000), /Solo Administración/);
+  const cobra = async (a, c, mas) => { await b.como(u.caja); return Number((await b.rpc('cobrar_mostrador', { p_op: op(), p_sede: S, p_tipo: 'llevar', p_medio: 'efectivo', p_lineas: JSON.stringify([L(1, a, c, mas)]) })).total); };
+  await b.como(u.admin); await guardar('tarifa', 17000);
+  assert.equal(await cobra(haw, pol), 17000);
+  await b.como(u.admin); await guardar('combinacion', null, [{ a: pol, b: haw, precio: 19500 }]);
+  assert.equal(await cobra(haw, pol), 19500);
+  assert.equal(await cobra(haw, mex), 16000, 'combinación sin precio: el mayor');
+  const extra = (await b.uno(`select id from producto_opciones where producto_id = $1 and nombre = 'Extra queso'`, [mix])).id;
+  assert.equal(await cobra(haw, pol, { opciones: [extra] }), 22500);
+
+  // 4) Lo que no debe pasar
+  await assert.rejects(cobra(haw, haw), /diferentes/);
+  await assert.rejects(cobra(haw, null), /dos sabores/);
+  await assert.rejects(cobra(haw, await b.producto('Porción Mexicana')), /mitad y mitad/);
+  await b.como(u.admin); await guardar('mayor', null, [], true, [haw, pol]);
+  await assert.rejects(cobra(haw, mex), /mitad y mitad/);
+  await b.como(u.admin); await guardar('mayor', null, [], false);
+  await assert.rejects(cobra(haw, pol), /no está disponible/);
+  await b.como(u.admin); await guardar('mayor', null);
+  await b.q(`update saldos_stock set fisico = 0 where insumo_id = $1`, [await b.insumo('torta_pequena')]);
+  await b.q(`update saldos_stock set fisico = 0 where insumo_id in (select insumo_id from mitades_insumos)`);
+  await assert.rejects(cobra(haw, pol), /No alcanza/);
 });

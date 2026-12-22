@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { nuevaOperacion, rpc, sb } from '../lib/supabase';
 import { hora, mesa2, plata } from '../lib/formato';
-import { pitar, useCatalogo, useComandas, useEnVivo, useGuardado, type LineaCarrito, type Producto } from '../lib/datos';
+import { leerLinea, pitar, useCatalogo, useComandas, useEnVivo, useGuardado, type LineaCarrito, type Producto } from '../lib/datos';
 import { MedioPago, Productos, Resumen, TarjetaComanda, totalCarrito, Ventana } from '../componentes/Piezas';
 import { SelectorCaja, useOpciones } from '../componentes/SelectorCaja';
 import { MisTareas } from '../componentes/MisTareas';
@@ -134,10 +134,10 @@ function CuentaMesa({ c, onCerrar }: { c: PorCobrar; onCerrar: () => void }) {
 
   useEffect(() => { if (!dividir) setMonto(String(c.saldo)); }, [c.saldo, dividir]);
   useEffect(() => {
-    sb.from('lineas_pedido').select('id, cantidad, precio_unit, observacion, productos(nombre)')
+    sb.from('lineas_pedido').select('id, cantidad, precio_unit, observacion, productos(nombre, es_mitades)')
       .eq('cuenta_id', c.cuenta_id).eq('estado', 'activa').order('id')
       .then(({ data }) => setLineas((data ?? []).map((l: any) => ({
-        id: l.id, nombre: l.productos?.nombre, cantidad: +l.cantidad, precio: +l.precio_unit, observacion: l.observacion }))));
+        id: l.id, cantidad: +l.cantidad, precio: +l.precio_unit, ...leerLinea(l.productos?.nombre, l.observacion, l.productos?.es_mitades) }))));
   }, [c.cuenta_id, c.total]);
 
   // Cada unidad por separado (2 gaseosas = 2 renglones) para poder repartirlas
@@ -350,7 +350,7 @@ function NuevoPedido({ sede, productos, onCerrar, onEnviado }: { sede: string; p
         )}
         {elegido && <>
         <div className="pedido-caja">
-          <SelectorCaja productos={productos} lineas={p.lineas} opciones={opciones} onCambio={(l) => setP({ ...p, lineas: l })} />
+          <SelectorCaja sede={sede} productos={productos} lineas={p.lineas} opciones={opciones} onCambio={(l) => setP({ ...p, lineas: l })} />
           <aside className="pedido-caja-panel" ref={panel} aria-label="Pedido actual">
             <h2>🧾 Pedido{nItems > 0 && ` · ${nItems}`}</h2>
             <div className="pedido-caja-lista">

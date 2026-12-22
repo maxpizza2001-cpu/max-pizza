@@ -6,6 +6,7 @@ export type Producto = {
   id: string; nombre: string; foto_url: string | null; formato: 'porcion' | 'personal' | 'unidad';
   estacion: 'horno' | 'rapidas' | 'armado' | 'ninguna'; tipo: 'pizza' | 'rapida' | 'bebida'; precio: number;
   categoria?: string;
+  es_mitades?: boolean;   // el producto 'Personal mitad y mitad' (se pide desde la ventana de dos sabores, no suelto)
   disponible: number | null;   // null = no se controla por unidades listas (se prepara al momento)
 };
 
@@ -14,6 +15,7 @@ export type LineaCarrito = {
   opciones?: string[];   // sabores/adicionales escogidos (ids): el servidor pone el precio
   extra?: number;        // valor de los adicionales por unidad, solo para mostrar el total
   fijo?: string;         // texto de lo escogido ("Mango · + Extra queso"): la nota va después y no lo borra
+  mitad_a?: string; mitad_b?: string;   // personal de dos sabores: los dos productos del catálogo
 };
 
 export type Comanda = {
@@ -57,7 +59,7 @@ export function useCatalogo(sede: string) {
   const [productos, setProductos] = useState<Producto[]>([]);
   const cargar = useCallback(async () => {
     const [ps, rs, ss] = await Promise.all([
-      sb.from('productos_sede').select('precio, disponible, productos!inner(id, nombre, foto_url, formato, estacion, activo, categorias(nombre, tipo, orden))')
+      sb.from('productos_sede').select('precio, disponible, productos!inner(id, nombre, foto_url, formato, estacion, activo, es_mitades, categorias(nombre, tipo, orden))')
         .eq('sede_id', sede).eq('disponible', true).eq('productos.activo', true),
       sb.from('recetas').select('producto_id, receta_detalles(insumo_id, cantidad, ubicacion)').eq('vigente', true),
       sb.from('v_saldos').select('ubicacion, insumo_id, disponible').eq('sede_id', sede),
@@ -77,7 +79,7 @@ export function useCatalogo(sede: string) {
         if (det.length) disponible = Math.max(0, Math.floor(Math.min(...det.map((d) => (saldo.get(`${d.ubicacion}/${d.insumo_id}`) ?? 0) / Number(d.cantidad)))));
       }
       return { id: p.id, nombre: p.nombre, foto_url: p.foto_url, formato: p.formato, estacion: p.estacion,
-        tipo: p.categorias?.tipo ?? 'pizza', categoria: p.categorias?.nombre ?? '', precio: Number(x.precio), disponible, _orden: p.categorias?.orden ?? 0 } as Producto & { _orden: number };
+        tipo: p.categorias?.tipo ?? 'pizza', categoria: p.categorias?.nombre ?? '', precio: Number(x.precio), disponible, es_mitades: !!p.es_mitades, _orden: p.categorias?.orden ?? 0 } as Producto & { _orden: number };
     }).sort((a: any, b: any) => a._orden - b._orden || a.nombre.localeCompare(b.nombre, 'es'));
     setProductos(lista);
     try { localStorage.setItem(clave, JSON.stringify(lista)); } catch { /* sin espacio */ }
@@ -91,7 +93,7 @@ export function useCatalogo(sede: string) {
 const SELECT_COMANDA = `id, estado, creada_en, empezada_en, lista_en, tomador:perfiles(nombre),
   estaciones!inner(codigo),
   pedidos!inner(numero, cuenta_id, solicitante:perfiles(nombre), cuentas!inner(tipo, mesas(numero))),
-  lineas_comanda(cancelada, lineas_pedido(id, cantidad, observacion, productos(nombre)))`;
+  lineas_comanda(cancelada, lineas_pedido(id, cantidad, observacion, productos(nombre, es_mitades)))`;
 
 export function aComanda(c: any): Comanda {
   return {
@@ -100,8 +102,8 @@ export function aComanda(c: any): Comanda {
     tipo: c.pedidos.cuentas.tipo, mesa: c.pedidos.cuentas.mesas?.numero ?? null,
     tomador: c.tomador?.nombre ?? null, solicitante: c.pedidos.solicitante?.nombre ?? null,
     lineas: (c.lineas_comanda ?? []).map((l: any) => ({
-      id: l.lineas_pedido.id, cantidad: Number(l.lineas_pedido.cantidad), observacion: l.lineas_pedido.observacion,
-      producto: l.lineas_pedido.productos?.nombre ?? '', cancelada: l.cancelada,
+      id: l.lineas_pedido.id, cantidad: Number(l.lineas_pedido.cantidad), cancelada: l.cancelada,
+      ...(({ nombre, observacion }) => ({ producto: nombre, observacion }))(leerLinea(l.lineas_pedido.productos?.nombre ?? '', l.lineas_pedido.observacion, l.lineas_pedido.productos?.es_mitades)),
     })),
   };
 }
@@ -125,6 +127,13 @@ export function useComandas(sede: string, opciones: { estacion?: 'horno' | 'rapi
 }
 
 // ───────── Utilidades ─────────
+/** Nombre y nota de una línea: "Pizza personal – Hawaiana" o "Pizza personal – Mitad X / Mitad Y" en pedido, cocina, cuenta y comprobante */
+export function leerLinea(nombre: string, observacion: string | null | undefined, esMitades?: boolean): { nombre: string; observacion: string | null } {
+  if (!esMitades || !observacion) return { nombre: (nombre ?? '').replace(/^Personal (?!mitad y mitad)/, 'Pizza personal – '), observacion: observacion ?? null };
+  const [combinacion, ...resto] = observacion.split(' · ');
+  return { nombre: 'Pizza personal – ' + combinacion, observacion: resto.join(' · ') || null };
+}
+
 export const nombreDestino = (c: { tipo: string; mesa: number | null; numero: number }) =>
   c.mesa != null ? `Mesa ${String(c.mesa).padStart(2, '0')}` : c.tipo === 'llevar' ? 'Para llevar' : 'Mostrador';
 

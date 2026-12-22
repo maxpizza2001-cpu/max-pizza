@@ -110,7 +110,7 @@ function Mesas({ sede, onAbrir }: { sede: string; onAbrir: (n: number) => void }
 
 // ───────── Una mesa: cuenta, lo que está listo, tomar pedido ─────────
 function DetalleMesa({ sede, numero, onVolver }: { sede: string; numero: number; onVolver: () => void }) {
-  const productos = useCatalogo(sede);
+  const productos = useCatalogo(sede).filter((p) => !p.es_mitades);
   const [cuenta, setCuenta] = useState<null | { id: string; estado: string; total: number; pagado: number }>(null);
   const [envios, setEnvios] = useState<{ numero: number; enviado_en: string; comandas: Comanda[]; sueltas: { id: string; cantidad: number; producto: string; estado: string; observacion: string | null }[] }[]>([]);
   const [tomando, setTomando] = useState(false);
@@ -126,7 +126,7 @@ function DetalleMesa({ sede, numero, onVolver }: { sede: string; numero: number;
     if (!c) { setEnvios([]); return; }
     const { data: ps } = await sb.from('pedidos').select(`numero, enviado_en,
       comandas(id, estado, creada_en, empezada_en, lista_en, estaciones(codigo), pedidos(numero, cuenta_id, cuentas(tipo, mesas(numero))),
-        lineas_comanda(cancelada, lineas_pedido(id, cantidad, observacion, productos(nombre)))),
+        lineas_comanda(cancelada, lineas_pedido(id, cantidad, observacion, productos(nombre, es_mitades)))),
       lineas_pedido(id, cantidad, estado, observacion, productos(nombre, estacion))`).eq('cuenta_id', c.id).order('numero');
     setEnvios((ps ?? []).map((p: any) => ({
       numero: p.numero, enviado_en: p.enviado_en,

@@ -22,7 +22,7 @@ export function ComandasPapel({ sede, productos: catalogo, onCerrar }: { sede: s
   const [todos, setTodos] = useState<Producto[] | null>(null);
   useEffect(() => {
     sb.from('productos_sede').select('precio, productos!inner(id, nombre, foto_url, formato, estacion, activo, categorias(tipo, orden))')
-      .eq('sede_id', sede).eq('productos.activo', true)
+      .eq('sede_id', sede).eq('productos.activo', true).eq('productos.es_mitades', false)
       .then(({ data, error }) => {
         if (error || !data) return;
         setTodos((data as any[]).map((x) => ({ id: x.productos.id, nombre: x.productos.nombre, foto_url: x.productos.foto_url, formato: x.productos.formato,
@@ -30,7 +30,7 @@ export function ComandasPapel({ sede, productos: catalogo, onCerrar }: { sede: s
           .sort((a: any, b: any) => a._o - b._o || a.nombre.localeCompare(b.nombre, 'es')) as Producto[]);
       });
   }, [sede]);
-  const productos = todos ?? catalogo;
+  const productos = todos ?? catalogo.filter((p) => !p.es_mitades);
   const [b, setB] = useGuardado<Borrador>(`mp.caja.papel.${sede}`, vacio());
   const [mesas, setMesas] = useState<number[]>([]);
   const [tipoProd, setTipoProd] = useState<'pizza' | 'rapida' | 'bebida'>('pizza');

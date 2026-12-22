@@ -644,3 +644,11 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Pruebas: 53 de 53. Pantallas probadas con servidor simulado; falta una venta real. La app se publica con `git push`: hasta entonces los adicionales de mesa no se cobran.
 - Hoy solo tiene precio "Extra queso" ($3.000, 80 g) en las 3 personales. Los que se agreguen en el catálogo salen solos.
 - Venta rápida y Comandas de papel no ofrecen adicionales. Si se cancela un producto con adicional, su ingrediente queda como merma (igual que las bebidas).
+
+## Pizzas personales de uno o dos sabores — ✅ base aplicada (22 dic 2026)
+- Migración 049 (aplicada en Supabase): producto único "Personal mitad y mitad" (`productos.es_mitades`) + `lineas_pedido.mitad_a/mitad_b`. Los sabores son las personales activas del Catálogo.
+- Precio, en el servidor (`mitades_precio`): por sede, el mayor (por defecto) · fijo · por combinación. Se configura en Catálogo → ½ Mitad y mitad, con qué sabores se combinan.
+- Inventario: usa primero la combinación ya armada (insumo `pers_mix_…`); si no hay, aparta 1 torta pequeña de Armado + media receta de armado de cada sabor. Se descuenta al empezar la comanda y se suelta al cancelar.
+- Caja: al tocar una personal, "¿Cómo desea su pizza?". Armado → Pizzas personales: un sabor o dos. Se lee "Pizza personal – Mitad X / Mitad Y" en pedido, cocina y cuenta.
+- No sale en tienda online, combos, comandas de papel ni Mesero (el Mesero sigue pidiendo personales de un sabor).
+- Pruebas 54/54; pantallas revisadas con servidor simulado. Falta: una venta real; hoy Armado tiene 0 tortas pequeñas (sin ellas no deja vender mitades); `receta_armado` de las personales solo tiene queso y salsa de ajo, faltan los ingredientes propios de cada sabor.
