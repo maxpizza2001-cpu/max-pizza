@@ -628,5 +628,6 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 ## Corrección · Porción Pollo champiñones salía agotada en Caja — ✅ aplicada en Supabase (22 dic 2026)
 - Causa: su receta vigente (v2, guardada el 26 nov) gastaba 10 porciones de Armado por cada porción vendida. Armado y Caja sí usaban el mismo inventario (`porc_pollo`).
 - Migración 046: receta v3 con 1 porción (v1 y v2 se conservan) y las reservas de 2 pedidos abiertos pasaron de 30 a 3. Quedó 37 físicas, 3 apartadas, 34 disponibles.
-- Prueba nueva: armar 8 → 8 → vender 1 → 7. `npm test`: 51 de 51. Falta verlo en la pantalla de Caja.
-- Mismo error SIN tocar (pendiente del dueño): Personal Hawaiana y Personal Mexicana gastan 50; Porción Pepperoni (apagada) gasta 10.
+- Prueba nueva: armar 8 → 8 → vender 1 → 7. `npm test`: 51 de 51. En la base real, los dos pedidos abiertos descontaron 2 y 1 (no 20 y 10).
+- Migración 047 (aplicada el mismo día, aprobada por el dueño): Personal Hawaiana y Personal Mexicana gastaban 50, y Porción Pepperoni 10; las tres quedaron en 1. No tenían ventas ni reservas con la receta mala. `npm test`: 52 de 52. Todas las recetas vigentes de porciones/personales están en 1.
+- Ojo: a las 11:56 a. m. se entregó desde Caja una venta con TODAS las porciones de la Principal (Pollo 34, Hawaiana 37, Mexicana 5, Ranchera 4, Carne 3), que quedaron en 0. Preguntar al dueño si fue prueba.

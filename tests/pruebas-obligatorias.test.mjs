@@ -1587,3 +1587,33 @@ test('Pollo champiñones: armar 8 → Caja ve 8 → vender 1 → quedan 7 (y se 
   assert.equal(Number((await b.saldo(S, 'armado', 'porc_pollo')).fisico), 7);
   assert.equal(await enCaja(), 7);
 });
+
+test('Personales Hawaiana/Mexicana y Porción Pepperoni: la receta que gastaba 50 o 10 queda en 1; armar 8 → vender 1 → 7', async () => {
+  const { b, S, u } = await preparar();
+  const correccion = readFileSync(new URL('../supabase/migrations/20261222000047_recetas_pizzas_en_uno.sql', import.meta.url), 'utf8');
+  const casos = [['Personal Hawaiana', 'pers_hawaiana', 50], ['Personal Mexicana', 'pers_mexicana', 50], ['Porción Pepperoni', 'porc_pepperoni', 10]];
+  const enCaja = async (p) => Number((await b.uno(`select floor(min(coalesce(s.disponible, 0) / d.cantidad)) n
+    from recetas r join receta_detalles d on d.receta_id = r.id
+    left join v_saldos s on s.sede_id = $2 and s.ubicacion = d.ubicacion and s.insumo_id = d.insumo_id
+    where r.producto_id = $1 and r.vigente`, [p, S])).n);
+  await b.como(u.admin);
+  for (const [nombre, cod, malo] of casos) {
+    const ins = await b.insumo(cod);
+    await b.q(`update saldos_stock set fisico = 8, reservado = 0 where insumo_id = $1`, [ins]);
+    await b.rpc('guardar_receta', { p_producto: await b.producto(nombre), p_detalles: JSON.stringify([{ insumo_id: ins, cantidad: malo, ubicacion: 'armado' }]) });
+    assert.equal(await enCaja(await b.producto(nombre)), 0, nombre);
+  }
+  const otras = `select count(*)::int n from recetas r join productos p on p.id = r.producto_id where p.nombre not in ('Personal Hawaiana','Personal Mexicana','Porción Pepperoni')`;
+  const antes = (await b.uno(otras)).n;
+  await b.db.exec(correccion);
+  await b.db.exec(correccion);
+  assert.equal((await b.uno(otras)).n, antes, 'no toca las demás');
+  await b.como(u.caja);
+  for (const [nombre] of casos) {
+    const p = await b.producto(nombre);
+    assert.equal((await b.uno(`select count(*)::int n from recetas where producto_id = $1`, [p])).n, 3, nombre);
+    assert.equal(await enCaja(p), 8, nombre);
+    await b.rpc('cobrar_mostrador', { p_op: op(), p_sede: S, p_tipo: 'mostrador', p_lineas: JSON.stringify([linea(p, 1)]), p_medio: 'efectivo' });
+    assert.equal(await enCaja(p), 7, nombre);
+  }
+});
