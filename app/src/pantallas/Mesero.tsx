@@ -4,6 +4,7 @@ import { hora, mesa2, plata } from '../lib/formato';
 import { encolar, esFaltaDeSenal } from '../lib/cola';
 import { aComanda, pitar, useCatalogo, useComandas, useEnVivo, useGuardado, type Comanda, type LineaCarrito } from '../lib/datos';
 import { Resumen, sumar, TarjetaComanda, totalCarrito, Ventana } from '../componentes/Piezas';
+import { ElegirOpciones, sumarConOpciones, useOpciones } from '../componentes/SelectorCaja';
 import { MisTareas } from '../componentes/MisTareas';
 import { MiTurno } from '../componentes/MiTurno';
 import { useAbrir } from '../lib/abrir';
@@ -255,15 +256,8 @@ function Catalogo({ productos, lineas, onCambio }: { productos: ReturnType<typeo
   const [tipo, setTipo] = useState<'pizza' | 'rapida' | 'bebida'>('pizza');
   const [sub, setSub] = useState('');
   const [buscar, setBuscar] = useState('');
-  const [eligiendo, setEligiendo] = useState<null | { id: string; nombre: string; opciones: { nombre: string; precio_extra: number }[] }>(null);
-  const [opciones, setOpciones] = useState<Map<string, { nombre: string; precio_extra: number }[]>>(new Map());
-  useEffect(() => {
-    sb.from('producto_opciones').select('producto_id, nombre, precio_extra, activo').order('orden').then(({ data }) => {
-      const m = new Map<string, { nombre: string; precio_extra: number }[]>();
-      (data ?? []).filter((o: any) => o.activo !== false).forEach((o: any) => m.set(o.producto_id, [...(m.get(o.producto_id) ?? []), { nombre: o.nombre, precio_extra: Number(o.precio_extra ?? 0) }]));
-      setOpciones(m);
-    });
-  }, []);
+  const [eligiendo, setEligiendo] = useState<(typeof productos)[number] | null>(null);
+  const opciones = useOpciones();
   const delTipo = productos.filter((p) => p.tipo === tipo);
   const subs = [...new Set(delTipo.map((p) => p.categoria || 'Otros'))];
   const subActiva = subs.includes(sub) ? sub : subs[0] ?? '';
@@ -272,15 +266,8 @@ function Catalogo({ productos, lineas, onCambio }: { productos: ReturnType<typeo
     : delTipo.filter((p) => (p.categoria || 'Otros') === subActiva);
   const nItems = lineas.reduce((t, l) => t + l.cantidad, 0);
   const tocar = (p: (typeof productos)[number]) => {
-    const ops = opciones.get(p.id);
-    if (ops?.length) setEligiendo({ id: p.id, nombre: p.nombre, opciones: ops });
+    if (opciones.get(p.id)?.length) setEligiendo(p);
     else onCambio(sumar(lineas, p.id));
-  };
-  const elegir = (op: string) => {
-    if (!eligiendo) return;
-    const i = lineas.findIndex((l) => l.producto_id === eligiendo.id && l.observacion === op);
-    onCambio(i >= 0 ? lineas.map((l, j) => (j === i ? { ...l, cantidad: l.cantidad + 1 } : l)) : [...lineas, { producto_id: eligiendo.id, cantidad: 1, observacion: op }]);
-    setEligiendo(null);
   };
   return (
     <>
@@ -328,17 +315,8 @@ function Catalogo({ productos, lineas, onCambio }: { productos: ReturnType<typeo
           🧾 Ver pedido · {nItems} {nItems === 1 ? 'producto' : 'productos'} · {plata(totalCarrito(lineas, productos))}
         </button>
       )}
-      {eligiendo && (
-        <Ventana titulo={eligiendo.nombre} onCerrar={() => setEligiendo(null)}>
-          <div className="texto-sec">Escoge una opción:</div>
-          <div className="fila envolver" style={{ gap: 8, marginTop: 8 }}>
-            {eligiendo.opciones.map((o) => (
-              <button key={o.nombre} className="btn btn-suave" style={{ fontSize: 17, padding: '12px 18px' }} onClick={() => elegir(o.nombre)}>
-                {o.nombre}{o.precio_extra > 0 && <span className="texto-sec"> (+{plata(o.precio_extra)} en caja)</span>}</button>
-            ))}
-          </div>
-        </Ventana>
-      )}
+      {eligiendo && <ElegirOpciones p={eligiendo} opciones={opciones.get(eligiendo.id) ?? []} onCerrar={() => setEligiendo(null)}
+        onAgregar={(o) => { onCambio(sumarConOpciones(lineas, eligiendo.id, o)); setEligiendo(null); }} />}
       <div id="pedido-mesero" />
     </>
   );

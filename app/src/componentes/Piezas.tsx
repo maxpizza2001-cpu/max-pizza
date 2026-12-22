@@ -22,10 +22,10 @@ export function Ventana({ titulo, onCerrar, children, ancho = 560 }: { titulo: s
 
 // ───────── Carrito ─────────
 export const totalCarrito = (c: LineaCarrito[], ps: Producto[]) =>
-  c.reduce((t, l) => t + l.cantidad * (ps.find((p) => p.id === l.producto_id)?.precio ?? 0), 0);
+  c.reduce((t, l) => t + l.cantidad * ((ps.find((p) => p.id === l.producto_id)?.precio ?? 0) + (l.extra ?? 0)), 0);
 
 export function sumar(c: LineaCarrito[], producto_id: string, n = 1): LineaCarrito[] {
-  const i = c.findIndex((l) => l.producto_id === producto_id && !l.observacion);
+  const i = c.findIndex((l) => l.producto_id === producto_id && !l.observacion && !l.opciones?.length);
   if (i < 0) return n > 0 ? [...c, { producto_id, cantidad: n }] : c;
   const nueva = [...c];
   nueva[i] = { ...nueva[i], cantidad: nueva[i].cantidad + n };
@@ -67,6 +67,7 @@ export function Resumen({ productos, carrito, onCambio, conObservaciones = false
   const cambiar = (i: number, cambio: Partial<LineaCarrito>) => {
     const n = [...carrito]; n[i] = { ...n[i], ...cambio }; onCambio(n.filter((l) => l.cantidad > 0));
   };
+  const notaDe = (l: LineaCarrito) => l.fijo ? (l.observacion ?? '').slice(l.fijo.length).replace(/^ · /, '') : l.observacion ?? '';
   return (
     <div>
       {carrito.map((l, i) => {
@@ -84,15 +85,15 @@ export function Resumen({ productos, carrito, onCambio, conObservaciones = false
                   onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, '') || '0', 10); cambiar(i, { cantidad: v }); }} />
                 <button onClick={() => cambiar(i, { cantidad: l.cantidad + 1 })} aria-label="Sumar uno">+</button>
               </div>
-              <div style={{ width: 82, textAlign: 'right', fontWeight: 700 }}>{plata(l.cantidad * (p?.precio ?? 0))}</div>
+              <div style={{ width: 82, textAlign: 'right', fontWeight: 700 }}>{plata(l.cantidad * ((p?.precio ?? 0) + (l.extra ?? 0)))}</div>
               {conQuitar && <button className="quitar-linea" onClick={() => { setNotaAbierta(null); cambiar(i, { cantidad: 0 }); }} aria-label={'Eliminar ' + (p?.nombre ?? 'producto')}>✕</button>}
             </div>
             {conObservaciones && (notaAbierta === i ? (
-              <input className="nota" autoFocus placeholder="Ej: Sin cebolla" defaultValue={l.observacion ?? ''}
-                onBlur={(e) => { cambiar(i, { observacion: e.target.value.trim() || undefined }); setNotaAbierta(null); }}
+              <input className="nota" autoFocus placeholder="Ej: Sin cebolla" defaultValue={notaDe(l)}
+                onBlur={(e) => { cambiar(i, { observacion: [l.fijo, e.target.value.trim()].filter(Boolean).join(' · ') || undefined }); setNotaAbierta(null); }}
                 onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
             ) : (
-              <button className="enlace" onClick={() => setNotaAbierta(i)}>{l.observacion ? 'Cambiar nota' : '+ Nota (ej. sin cebolla)'}</button>
+              <button className="enlace" onClick={() => setNotaAbierta(i)}>{notaDe(l) ? 'Cambiar nota' : '+ Nota (ej. sin cebolla)'}</button>
             ))}
           </div>
         );

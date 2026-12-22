@@ -6,7 +6,7 @@ import { plata } from '../lib/formato';
 import { emojiProducto, type LineaCarrito, type Producto } from '../lib/datos';
 import { sumar, Ventana } from './Piezas';
 
-export type Opcion = { nombre: string; precio_extra: number };
+export type Opcion = { id: string; nombre: string; precio_extra: number };
 export type Opciones = Map<string, Opcion[]>;
 
 const PRINCIPALES: Record<string, string> = { pizza: 'Pizzas', rapida: 'Comidas rápidas', bebida: 'Bebidas' };
@@ -23,22 +23,24 @@ const cuantos = (n: number) => `${n} ${n === 1 ? 'producto' : 'productos'}`;
 export function useOpciones(): Opciones {
   const [m, setM] = useState<Opciones>(new Map());
   useEffect(() => {
-    sb.from('producto_opciones').select('producto_id, nombre, precio_extra, activo').order('orden').then(({ data }) => {
+    sb.from('producto_opciones').select('id, producto_id, nombre, precio_extra, activo').order('orden').then(({ data }) => {
       const n: Opciones = new Map();
       (data ?? []).filter((o: any) => o.activo !== false).forEach((o: any) =>
-        n.set(o.producto_id, [...(n.get(o.producto_id) ?? []), { nombre: o.nombre, precio_extra: Number(o.precio_extra ?? 0) }]));
+        n.set(o.producto_id, [...(n.get(o.producto_id) ?? []), { id: o.id, nombre: o.nombre, precio_extra: Number(o.precio_extra ?? 0) }]));
       setM(n);
     });
   }, []);
   return m;
 }
 
-/** Valor de los adicionales con precio que lleva el pedido (en mesa y mostrador el sistema no los suma) */
-export const adicionalesSinSumar = (lineas: LineaCarrito[], opciones: Opciones) =>
-  lineas.reduce((t, l) => {
-    const partes = (l.observacion ?? '').split(' · ');
-    return t + l.cantidad * (opciones.get(l.producto_id) ?? []).filter((o) => o.precio_extra > 0 && partes.includes('+ ' + o.nombre)).reduce((s, o) => s + o.precio_extra, 0);
-  }, 0);
+/** Suma uno al pedido con lo escogido (si ya hay una línea igual y sin nota, le sube la cantidad) */
+export function sumarConOpciones(lineas: LineaCarrito[], producto_id: string, elegidas: Opcion[]): LineaCarrito[] {
+  if (!elegidas.length) return sumar(lineas, producto_id);
+  const fijo = elegidas.map((o) => (o.precio_extra > 0 ? '+ ' : '') + o.nombre).join(' · ');
+  const i = lineas.findIndex((l) => l.producto_id === producto_id && l.fijo === fijo && l.observacion === fijo);
+  return i >= 0 ? lineas.map((l, j) => (j === i ? { ...l, cantidad: l.cantidad + 1 } : l))
+    : [...lineas, { producto_id, cantidad: 1, observacion: fijo, fijo, opciones: elegidas.map((o) => o.id), extra: elegidas.reduce((t, o) => t + o.precio_extra, 0) }];
+}
 
 export function SelectorCaja({ productos, lineas, opciones, onCambio }: {
   productos: Producto[]; lineas: LineaCarrito[]; opciones: Opciones; onCambio: (l: LineaCarrito[]) => void;
@@ -66,11 +68,6 @@ export function SelectorCaja({ productos, lineas, opciones, onCambio }: {
   const foto = (ps: Producto[]) => ps.find((p) => p.foto_url)?.foto_url;
 
   const tocar = (p: Producto) => (opciones.get(p.id)?.length ? setEligiendo(p) : onCambio(sumar(lineas, p.id)));
-  const agregarCon = (p: Producto, observacion?: string) => {
-    const i = lineas.findIndex((l) => l.producto_id === p.id && (l.observacion ?? '') === (observacion ?? ''));
-    onCambio(i >= 0 ? lineas.map((l, j) => (j === i ? { ...l, cantidad: l.cantidad + 1 } : l)) : [...lineas, { producto_id: p.id, cantidad: 1, observacion }]);
-    setEligiendo(null);
-  };
 
   const Grupo = ({ nombre, detalle, ps, onClick, principal }: { nombre: string; detalle: string; ps: Producto[]; onClick: () => void; principal?: boolean }) => (
     <button className={'cat-caja' + (principal ? ' principal' : '')} onClick={onClick}>
@@ -138,18 +135,20 @@ export function SelectorCaja({ productos, lineas, opciones, onCambio }: {
           </div>))
         : visibles.length > 0 && <div className="rejilla-prod">{visibles.map(Tarjeta)}</div>}
 
-      {eligiendo && <ElegirOpciones p={eligiendo} opciones={opciones.get(eligiendo.id) ?? []} onCerrar={() => setEligiendo(null)} onAgregar={(o) => agregarCon(eligiendo, o)} />}
+      {eligiendo && <ElegirOpciones p={eligiendo} opciones={opciones.get(eligiendo.id) ?? []} onCerrar={() => setEligiendo(null)} 
+        onAgregar={(o) => { onCambio(sumarConOpciones(lineas, eligiendo.id, o)); setEligiendo(null); }} />}
     </div>
   );
 }
 
 /** Sabores (sin costo: se escoge uno) y adicionales con precio (opcionales, los que quiera) */
-function ElegirOpciones({ p, opciones, onCerrar, onAgregar }: { p: Producto; opciones: Opcion[]; onCerrar: () => void; onAgregar: (observacion?: string) => void }) {
+export function ElegirOpciones({ p, opciones, onCerrar, onAgregar }: { p: Producto; opciones: Opcion[]; onCerrar: () => void; onAgregar: (elegidas: Opcion[]) => void }) {
   const sabores = opciones.filter((o) => !(o.precio_extra > 0));
   const extras = opciones.filter((o) => o.precio_extra > 0);
-  const [sabor, setSabor] = useState<string | null>(null);
+  const [sabor, setSabor] = useState<Opcion | null>(null);
   const [marcados, setMarcados] = useState<string[]>([]);
-  const armar = (s: string | null) => [s, ...extras.filter((o) => marcados.includes(o.nombre)).map((o) => '+ ' + o.nombre)].filter(Boolean).join(' · ') || undefined;
+  const elegidos = extras.filter((o) => marcados.includes(o.id));
+  const precio = p.precio + elegidos.reduce((t, o) => t + o.precio_extra, 0);
   return (
     <Ventana titulo={p.nombre} onCerrar={onCerrar}>
       <div className="pila">
@@ -157,8 +156,8 @@ function ElegirOpciones({ p, opciones, onCerrar, onAgregar }: { p: Producto; opc
           <div className="texto-sec" style={{ fontWeight: 800 }}>Escoge una opción</div>
           <div className="fila envolver" style={{ gap: 8 }}>
             {sabores.map((o) => (
-              <button key={o.nombre} className={'pastilla opcion-caja' + (sabor === o.nombre ? ' activa' : '')}
-                onClick={() => (extras.length ? setSabor(o.nombre) : onAgregar(armar(o.nombre)))}>{o.nombre}</button>
+              <button key={o.id} className={'pastilla opcion-caja' + (sabor?.id === o.id ? ' activa' : '')}
+                onClick={() => (extras.length ? setSabor(o) : onAgregar([o]))}>{o.nombre}</button>
             ))}
           </div>
         </>}
@@ -166,14 +165,13 @@ function ElegirOpciones({ p, opciones, onCerrar, onAgregar }: { p: Producto; opc
           <div className="texto-sec" style={{ fontWeight: 800 }}>Adicionales (si los pide)</div>
           <div className="fila envolver" style={{ gap: 8 }}>
             {extras.map((o) => {
-              const si = marcados.includes(o.nombre);
-              return <button key={o.nombre} className={'pastilla opcion-caja' + (si ? ' activa' : '')} aria-pressed={si}
-                onClick={() => setMarcados(si ? marcados.filter((x) => x !== o.nombre) : [...marcados, o.nombre])}>{si ? '✓ ' : ''}{o.nombre} · {plata(o.precio_extra)}</button>;
+              const si = marcados.includes(o.id);
+              return <button key={o.id} className={'pastilla opcion-caja' + (si ? ' activa' : '')} aria-pressed={si}
+                onClick={() => setMarcados(si ? marcados.filter((x) => x !== o.id) : [...marcados, o.id])}>{si ? '✓ ' : ''}{o.nombre} · +{plata(o.precio_extra)}</button>;
             })}
           </div>
-          {marcados.length > 0 && <div className="aviso">El adicional le llega a la cocina, pero su valor no se suma solo al total.</div>}
-          <button className="btn btn-principal btn-ancho" disabled={sabores.length > 0 && !sabor} onClick={() => onAgregar(armar(sabor))}>
-            {marcados.length ? 'Agregar con adicionales' : 'Agregar al pedido'}</button>
+          <button className="btn btn-principal btn-ancho" disabled={sabores.length > 0 && !sabor} onClick={() => onAgregar([...(sabor ? [sabor] : []), ...elegidos])}>
+            Agregar · {plata(precio)}</button>
         </>}
       </div>
     </Ventana>

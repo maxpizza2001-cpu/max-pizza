@@ -637,4 +637,10 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Pedido siempre a la vista (derecha en computador/tableta; botón "Ver pedido" en pantallas angostas), con +/−, ✕ eliminar, notas y total. Se envía con las mismas funciones de antes.
 - Probado con la carta y servidor simulado (1280, 1024 y 390 px): mesa y para llevar. Falta verlo con la cuenta real de Caja. Se publica con `git push`.
 - Heladería sale dentro de Bebidas porque así está en el catálogo (solo hay 3 grupos: pizza, rapida, bebida).
-- PENDIENTE decidir: los adicionales con precio (ej. Extra queso $3.000) solo se cobran en pedidos online; en mesa/mostrador van a cocina pero NO se suman ni descuentan insumo. Caja ahora lo avisa. En Mesero, además, las pizzas personales obligan a escoger "Extra queso".
+
+## Adicionales con precio también en mesa, mostrador y para llevar — ✅ base aplicada (22 dic 2026)
+- Migración 048 (aplicada en Supabase): `crear_envio` recibe `opciones: [ids]` por línea, suma el precio desde `producto_opciones` (nunca el que mande la pantalla) y descuenta su ingrediente. Online sigue igual.
+- Caja y Mesero usan la misma ventana de sabores/adicionales: el total ya los incluye y la nota no los borra. En Mesero ya no obliga a escoger "Extra queso".
+- Pruebas: 53 de 53. Pantallas probadas con servidor simulado; falta una venta real. La app se publica con `git push`: hasta entonces los adicionales de mesa no se cobran.
+- Hoy solo tiene precio "Extra queso" ($3.000, 80 g) en las 3 personales. Los que se agreguen en el catálogo salen solos.
+- Venta rápida y Comandas de papel no ofrecen adicionales. Si se cancela un producto con adicional, su ingrediente queda como merma (igual que las bebidas).

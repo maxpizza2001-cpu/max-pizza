@@ -1617,3 +1617,44 @@ test('Personales Hawaiana/Mexicana y Porción Pepperoni: la receta que gastaba 5
     assert.equal(await enCaja(p), 7, nombre);
   }
 });
+
+test('Adicionales con precio: se cobran en mesa y mostrador con el precio del servidor, descuentan su insumo y no se duplican', async () => {
+  const { b, S, u } = await preparar({ carta: true });
+  await b.db.exec(readFileSync(new URL('../supabase/migrations/20261222000048_adicionales_en_mesa.sql', import.meta.url), 'utf8'));   // otra vez: no pasa nada
+  const per = await b.producto('Personal Hawaiana');
+  const queso = (await b.uno(`select id, precio_extra::float p, cantidad::float c, ubicacion u from producto_opciones where producto_id = $1 and nombre = 'Extra queso'`, [per]));
+  const precio = Number((await b.uno(`select precio from productos_sede where producto_id = $1 and sede_id = $2`, [per, S])).precio);
+  const q0 = Number((await b.saldo(S, queso.u, 'queso')).fisico);
+  assert.ok(queso.p > 0);
+
+  // mesa: 2 con adicional + 1 sin adicional; el precio que mande la pantalla no cuenta
+  await b.como(u.mesero);
+  const o = op();
+  const pedido = JSON.stringify([{ producto_id: per, cantidad: 2, observacion: '+ Extra queso', opciones: [queso.id], precio_extra: 1, extra: 1 }, linea(per, 1)]);
+  const r = await b.rpc('enviar_pedido_mesa', { p_op: o, p_sede: S, p_mesa: 6, p_lineas: pedido });
+  await b.rpc('enviar_pedido_mesa', { p_op: o, p_sede: S, p_mesa: 6, p_lineas: pedido });   // reintento
+  const total = async () => Number((await b.uno(`select total from cuentas where id = $1`, [r.cuenta_id])).total);
+  assert.equal(await total(), precio * 3 + queso.p * 2);
+  assert.equal(Number((await b.saldo(S, queso.u, 'queso')).fisico), q0 - queso.c * 2);
+
+  // si se cancela, sale de la cuenta con su adicional
+  const l = await b.uno(`select id from lineas_pedido where pedido_id = $1 and cantidad = 2`, [r.pedido_id]);
+  await b.rpc('cancelar_linea', { p_linea: l.id, p_motivo: 'prueba' });
+  assert.equal(await total(), precio);
+
+  // mostrador: el pago incluye el adicional
+  await b.como(u.caja);
+  const m = await b.rpc('cobrar_mostrador', { p_op: op(), p_sede: S, p_tipo: 'llevar', p_medio: 'efectivo',
+    p_lineas: JSON.stringify([{ producto_id: per, cantidad: 1, opciones: [queso.id] }]) });
+  assert.equal(Number(m.total), precio + queso.p);
+  assert.equal(Number((await b.uno(`select monto from pagos where cuenta_id = $1`, [m.cuenta_id])).monto), precio + queso.p);
+
+  // un adicional de otro producto o apagado no pasa, y no queda nada a medias
+  const haw = await b.producto('Porción Hawaiana');
+  const mal = (prod) => b.rpc('cobrar_mostrador', { p_op: op(), p_sede: S, p_tipo: 'llevar', p_medio: 'efectivo', p_lineas: JSON.stringify([{ producto_id: prod, cantidad: 1, opciones: [queso.id] }]) });
+  const n0 = (await b.uno(`select count(*)::int n from pedidos`)).n;
+  await assert.rejects(mal(haw), /adicional/);
+  await b.q(`update producto_opciones set activo = false where id = $1`, [queso.id]);
+  await assert.rejects(mal(per), /adicional/);
+  assert.equal((await b.uno(`select count(*)::int n from pedidos`)).n, n0);
+});

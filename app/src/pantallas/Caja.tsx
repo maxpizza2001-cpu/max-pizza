@@ -3,7 +3,7 @@ import { nuevaOperacion, rpc, sb } from '../lib/supabase';
 import { hora, mesa2, plata } from '../lib/formato';
 import { pitar, useCatalogo, useComandas, useEnVivo, useGuardado, type LineaCarrito, type Producto } from '../lib/datos';
 import { MedioPago, Productos, Resumen, TarjetaComanda, totalCarrito, Ventana } from '../componentes/Piezas';
-import { adicionalesSinSumar, SelectorCaja, useOpciones } from '../componentes/SelectorCaja';
+import { SelectorCaja, useOpciones } from '../componentes/SelectorCaja';
 import { MisTareas } from '../componentes/MisTareas';
 import { MiTurno } from '../componentes/MiTurno';
 import { ComandasPapel } from './CajaPapel';
@@ -305,7 +305,6 @@ function NuevoPedido({ sede, productos, onCerrar, onEnviado }: { sede: string; p
   const [elegido, setElegido] = useState(() => p.lineas.length > 0 && p.destino !== 'elegir_mesa');
   const total = totalCarrito(p.lineas, productos);
   const nItems = p.lineas.reduce((t, l) => t + l.cantidad, 0);
-  const sinSumar = adicionalesSinSumar(p.lineas, opciones);
   const panel = useRef<HTMLElement>(null);
 
   async function enviar() {
@@ -357,7 +356,6 @@ function NuevoPedido({ sede, productos, onCerrar, onEnviado }: { sede: string; p
             <div className="pedido-caja-lista">
               <Resumen productos={productos} carrito={p.lineas} onCambio={(l) => setP({ ...p, lineas: l })} conObservaciones conQuitar />
             </div>
-            {sinSumar > 0 && <div className="aviso">Lleva adicionales por {plata(sinSumar)} que NO están en el total.</div>}
             {!esMesa && p.lineas.length > 0 && <MedioPago valor={p.medio} onCambio={(m) => setP({ ...p, medio: m })} />}
             {error && <div className="error">{error}</div>}
             <button className="btn btn-principal btn-ancho btn-enviar" disabled={!p.lineas.length || estado === 'enviando'} onClick={enviar}>

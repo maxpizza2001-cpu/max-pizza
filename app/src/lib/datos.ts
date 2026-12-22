@@ -9,7 +9,12 @@ export type Producto = {
   disponible: number | null;   // null = no se controla por unidades listas (se prepara al momento)
 };
 
-export type LineaCarrito = { producto_id: string; cantidad: number; observacion?: string };
+export type LineaCarrito = {
+  producto_id: string; cantidad: number; observacion?: string;
+  opciones?: string[];   // sabores/adicionales escogidos (ids): el servidor pone el precio
+  extra?: number;        // valor de los adicionales por unidad, solo para mostrar el total
+  fijo?: string;         // texto de lo escogido ("Mango · + Extra queso"): la nota va después y no lo borra
+};
 
 export type Comanda = {
   id: string; estado: 'nueva' | 'en_preparacion' | 'lista' | 'entregada' | 'cancelada';
