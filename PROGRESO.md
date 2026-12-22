@@ -631,3 +631,10 @@ Plan V2 por fases: A operación · B Administrador CEO · C resumen de caja · D
 - Prueba nueva: armar 8 → 8 → vender 1 → 7. `npm test`: 51 de 51. En la base real, los dos pedidos abiertos descontaron 2 y 1 (no 20 y 10).
 - Migración 047 (aplicada el mismo día, aprobada por el dueño): Personal Hawaiana y Personal Mexicana gastaban 50, y Porción Pepperoni 10; las tres quedaron en 1. No tenían ventas ni reservas con la receta mala. `npm test`: 52 de 52. Todas las recetas vigentes de porciones/personales están en 1.
 - Ojo: a las 11:56 a. m. se entregó desde Caja una venta con TODAS las porciones de la Principal (Pollo 34, Hawaiana 37, Mexicana 5, Ranchera 4, Carne 3), que quedaron en 0. Preguntar al dueño si fue prueba.
+
+## Caja · Nuevo pedido por categorías y subcategorías — ✅ hecho en el código (22 dic 2026)
+- `componentes/SelectorCaja.tsx` (solo Caja → ＋ Nuevo pedido): categoría → subcategoría → tarjetas, "← volver", buscador sin tildes, sabores y adicionales. Todo sale del catálogo: categoría principal = `categorias.tipo`, subcategoría = `categorias.nombre`. Sin cambios en la base.
+- Pedido siempre a la vista (derecha en computador/tableta; botón "Ver pedido" en pantallas angostas), con +/−, ✕ eliminar, notas y total. Se envía con las mismas funciones de antes.
+- Probado con la carta y servidor simulado (1280, 1024 y 390 px): mesa y para llevar. Falta verlo con la cuenta real de Caja. Se publica con `git push`.
+- Heladería sale dentro de Bebidas porque así está en el catálogo (solo hay 3 grupos: pizza, rapida, bebida).
+- PENDIENTE decidir: los adicionales con precio (ej. Extra queso $3.000) solo se cobran en pedidos online; en mesa/mostrador van a cocina pero NO se suman ni descuentan insumo. Caja ahora lo avisa. En Mesero, además, las pizzas personales obligan a escoger "Extra queso".

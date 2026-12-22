@@ -59,8 +59,8 @@ export function Productos({ productos, carrito, onCambio, compacto = false }: {
 }
 
 /** Resumen editable: cantidad directa, observaciones, quitar */
-export function Resumen({ productos, carrito, onCambio, conObservaciones = false }: {
-  productos: Producto[]; carrito: LineaCarrito[]; onCambio: (c: LineaCarrito[]) => void; conObservaciones?: boolean;
+export function Resumen({ productos, carrito, onCambio, conObservaciones = false, conQuitar = false }: {
+  productos: Producto[]; carrito: LineaCarrito[]; onCambio: (c: LineaCarrito[]) => void; conObservaciones?: boolean; conQuitar?: boolean;
 }) {
   const [notaAbierta, setNotaAbierta] = useState<number | null>(null);
   if (!carrito.length) return <div className="texto-sec" style={{ padding: '8px 0' }}>Toca un producto para agregarlo.</div>;
@@ -85,6 +85,7 @@ export function Resumen({ productos, carrito, onCambio, conObservaciones = false
                 <button onClick={() => cambiar(i, { cantidad: l.cantidad + 1 })} aria-label="Sumar uno">+</button>
               </div>
               <div style={{ width: 82, textAlign: 'right', fontWeight: 700 }}>{plata(l.cantidad * (p?.precio ?? 0))}</div>
+              {conQuitar && <button className="quitar-linea" onClick={() => { setNotaAbierta(null); cambiar(i, { cantidad: 0 }); }} aria-label={'Eliminar ' + (p?.nombre ?? 'producto')}>✕</button>}
             </div>
             {conObservaciones && (notaAbierta === i ? (
               <input className="nota" autoFocus placeholder="Ej: Sin cebolla" defaultValue={l.observacion ?? ''}

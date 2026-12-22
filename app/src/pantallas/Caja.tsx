@@ -3,6 +3,7 @@ import { nuevaOperacion, rpc, sb } from '../lib/supabase';
 import { hora, mesa2, plata } from '../lib/formato';
 import { pitar, useCatalogo, useComandas, useEnVivo, useGuardado, type LineaCarrito, type Producto } from '../lib/datos';
 import { MedioPago, Productos, Resumen, TarjetaComanda, totalCarrito, Ventana } from '../componentes/Piezas';
+import { adicionalesSinSumar, SelectorCaja, useOpciones } from '../componentes/SelectorCaja';
 import { MisTareas } from '../componentes/MisTareas';
 import { MiTurno } from '../componentes/MiTurno';
 import { ComandasPapel } from './CajaPapel';
@@ -291,7 +292,8 @@ function NuevoPedido({ sede, productos, onCerrar, onEnviado }: { sede: string; p
   // Si quedó un borrador viejo, se pregunta al servidor si YA se había enviado: si sí, se empieza vacío.
   useEffect(() => { borradorYaEnviado(p.op, p.lineas.length).then((ya) => { if (ya) setP(pedidoVacio()); }); }, []);
   const [mesas, setMesas] = useState<number[]>([]);
-  const [tipo, setTipo] = useState<'pizza' | 'rapida' | 'bebida'>('pizza');
+  const opciones = useOpciones();
+  useEffect(() => { window.dispatchEvent(new Event('mp:cambio')); }, []);   // al abrir, trae el catálogo al día (productos y precios nuevos)
   const [estado, setEstado] = useState<'' | 'enviando'>('');
   const [error, setError] = useState('');
   useEffect(() => {
@@ -302,6 +304,9 @@ function NuevoPedido({ sede, productos, onCerrar, onEnviado }: { sede: string; p
   // Primero se escoge PARA LLEVAR o EN MESA (si hay un borrador con productos, ya estaba escogido)
   const [elegido, setElegido] = useState(() => p.lineas.length > 0 && p.destino !== 'elegir_mesa');
   const total = totalCarrito(p.lineas, productos);
+  const nItems = p.lineas.reduce((t, l) => t + l.cantidad, 0);
+  const sinSumar = adicionalesSinSumar(p.lineas, opciones);
+  const panel = useRef<HTMLElement>(null);
 
   async function enviar() {
     if (ocupado.current) return; // doble toque: no se manda dos veces
@@ -317,7 +322,7 @@ function NuevoPedido({ sede, productos, onCerrar, onEnviado }: { sede: string; p
   }
 
   return (
-    <Ventana titulo="Nuevo pedido" onCerrar={onCerrar} ancho={860}>
+    <Ventana titulo="Nuevo pedido" onCerrar={onCerrar} ancho={elegido ? 1180 : 860}>
       <div className="pila">
         {!elegido ? (
           <>
@@ -345,18 +350,25 @@ function NuevoPedido({ sede, productos, onCerrar, onEnviado }: { sede: string; p
           </div>
         )}
         {elegido && <>
-        <div className="fila" style={{ gap: 6 }}>
-          {([['pizza', 'Pizzas'], ['rapida', 'Comidas rápidas'], ['bebida', 'Bebidas']] as const).map(([t, n]) => (
-            <button key={t} className={'pastilla' + (tipo === t ? ' activa' : '')} onClick={() => setTipo(t)}>{n}</button>
-          ))}
+        <div className="pedido-caja">
+          <SelectorCaja productos={productos} lineas={p.lineas} opciones={opciones} onCambio={(l) => setP({ ...p, lineas: l })} />
+          <aside className="pedido-caja-panel" ref={panel} aria-label="Pedido actual">
+            <h2>🧾 Pedido{nItems > 0 && ` · ${nItems}`}</h2>
+            <div className="pedido-caja-lista">
+              <Resumen productos={productos} carrito={p.lineas} onCambio={(l) => setP({ ...p, lineas: l })} conObservaciones conQuitar />
+            </div>
+            {sinSumar > 0 && <div className="aviso">Lleva adicionales por {plata(sinSumar)} que NO están en el total.</div>}
+            {!esMesa && p.lineas.length > 0 && <MedioPago valor={p.medio} onCambio={(m) => setP({ ...p, medio: m })} />}
+            {error && <div className="error">{error}</div>}
+            <button className="btn btn-principal btn-ancho btn-enviar" disabled={!p.lineas.length || estado === 'enviando'} onClick={enviar}>
+              {estado === 'enviando' ? 'Enviando…' : esMesa ? `Enviar pedido · ${plata(total)}` : `Confirmar cobro · ${plata(total)}`}
+            </button>
+          </aside>
         </div>
-        <Productos productos={productos.filter((x) => x.tipo === tipo)} carrito={p.lineas} onCambio={(l) => setP({ ...p, lineas: l })} />
-        <Resumen productos={productos} carrito={p.lineas} onCambio={(l) => setP({ ...p, lineas: l })} conObservaciones />
-        {!esMesa && p.lineas.length > 0 && <MedioPago valor={p.medio} onCambio={(m) => setP({ ...p, medio: m })} />}
-        {error && <div className="error">{error}</div>}
-        <button className="btn btn-principal btn-ancho btn-grande" disabled={!p.lineas.length || estado === 'enviando'} onClick={enviar}>
-          {estado === 'enviando' ? 'Enviando…' : esMesa ? `Enviar pedido · ${plata(total)}` : `Confirmar cobro · ${plata(total)}`}
-        </button>
+        {nItems > 0 && (
+          <button className="btn btn-negro btn-ancho pedido-caja-ver" onClick={() => panel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+            🧾 Ver pedido · {nItems} · {plata(total)}</button>
+        )}
         </>}
       </div>
     </Ventana>
